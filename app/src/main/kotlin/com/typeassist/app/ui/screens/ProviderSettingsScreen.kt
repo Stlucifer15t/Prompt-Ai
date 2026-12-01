@@ -1,6 +1,7 @@
 package com.typeassist.app.ui.screens
 
 import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.CheckCircle
@@ -23,6 +25,7 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,8 +35,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
 import com.typeassist.app.api.ApiErrorFormatter
 import com.typeassist.app.api.CloudflareApiClient
 import com.typeassist.app.api.CustomApiClient
@@ -55,11 +60,11 @@ import com.typeassist.app.ui.components.AppScaffold
 import com.typeassist.app.ui.components.AppTextField
 import com.typeassist.app.ui.components.AppTopBar
 import com.typeassist.app.ui.components.CardFact
-import com.typeassist.app.ui.components.ChoiceRow
 import com.typeassist.app.ui.components.GroupCard
 import com.typeassist.app.ui.components.ModelPicker
 import com.typeassist.app.ui.components.NoticeCard
 import com.typeassist.app.ui.components.NoticeTone
+import com.typeassist.app.ui.components.PillTabRow
 import com.typeassist.app.ui.components.PrimaryButton
 import com.typeassist.app.ui.components.RowDivider
 import com.typeassist.app.ui.components.ScreenIntro
@@ -86,6 +91,10 @@ private data class ConnectionTestResult(
     val suggestsLongerTimeout: Boolean = false
 )
 
+/** The provider tabs, in display order, and the provider ids they map to. */
+private val ProviderTabs = listOf("Gemini", "Cloudflare", "OpenAI-compatible", "Local")
+private val ProviderTabIds = listOf("gemini", "cloudflare", "custom", "local")
+
 /**
  * ============================== PROVIDER & MODEL ==============================
  *
@@ -97,6 +106,7 @@ private data class ConnectionTestResult(
  * Saving runs a real connection test and reports what happened in plain language. The test is the
  * point: a provider that silently fails is the most common source of confusion in an app like this.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ProviderSettingsScreen(
     config: AppConfig,
@@ -406,7 +416,7 @@ fun ProviderSettingsScreen(
     }
 
     AppScaffold(
-        topBar = { AppTopBar(title = "Provider & model", onBack = onBack) }
+        topBar = { AppTopBar(title = "Provider", onBack = onBack, large = true) }
     ) { padding ->
         LazyColumn(
             modifier = Modifier
@@ -420,6 +430,14 @@ fun ProviderSettingsScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
+            stickyHeader {
+                PillTabRow(
+                    items = ProviderTabs,
+                    selectedIndex = ProviderTabs.indexOf(selectedProvider).coerceAtLeast(0),
+                    onSelect = { index -> selectedProvider = ProviderTabIds[index] }
+                )
+            }
+
             item {
                 ScreenIntro(
                     "Choose where the AI runs. Prompts, snippets and utilities work without a " +
@@ -442,43 +460,6 @@ fun ProviderSettingsScreen(
                             else -> "On-device"
                         },
                         tone = if (config.provider == selectedProvider) StatusTone.Active else StatusTone.Idle
-                    )
-                }
-            }
-
-            item { SectionHeader(title = "Provider") }
-            item {
-                GroupCard {
-                    ChoiceRow(
-                        title = "Google Gemini",
-                        description = "Model list is fetched from your key and filtered to text generation.",
-                        selected = selectedProvider == "gemini",
-                        useRadio = false,
-                        onSelect = { selectedProvider = "gemini" }
-                    )
-                    RowDivider()
-                    ChoiceRow(
-                        title = "Cloudflare Workers AI",
-                        description = "Account ID, API token and a model such as @cf/meta/llama-3-8b-instruct.",
-                        selected = selectedProvider == "cloudflare",
-                        useRadio = false,
-                        onSelect = { selectedProvider = "cloudflare" }
-                    )
-                    RowDivider()
-                    ChoiceRow(
-                        title = "OpenAI-compatible API",
-                        description = "Anything exposing /chat/completions and optionally /models.",
-                        selected = selectedProvider == "custom",
-                        useRadio = false,
-                        onSelect = { selectedProvider = "custom" }
-                    )
-                    RowDivider()
-                    ChoiceRow(
-                        title = "On-device model",
-                        description = "Runs a GGUF file locally with llama.cpp. No key, no network.",
-                        selected = selectedProvider == "local",
-                        useRadio = false,
-                        onSelect = { selectedProvider = "local" }
                     )
                 }
             }
@@ -515,7 +496,7 @@ fun ProviderSettingsScreen(
                             }
                         }
                     }
-                    item { SectionHeader(title = "Gemini") }
+                    item { SectionHeader(title = "Gemini", trailing = { ActiveProviderPill(config.provider == "gemini") }) }
                     item {
                         AppCard {
                             SecureKeyField(
@@ -584,7 +565,7 @@ fun ProviderSettingsScreen(
                             }
                         }
                     }
-                    item { SectionHeader(title = "Endpoint") }
+                    item { SectionHeader(title = "Endpoint", trailing = { ActiveProviderPill(config.provider == "custom") }) }
                     item {
                         AppCard {
                             AppTextField(
@@ -663,7 +644,7 @@ fun ProviderSettingsScreen(
                             }
                         }
                     }
-                    item { SectionHeader(title = "Cloudflare Workers AI") }
+                    item { SectionHeader(title = "Cloudflare Workers AI", trailing = { ActiveProviderPill(config.provider == "cloudflare") }) }
                     item {
                         AppCard {
                             AppTextField(
@@ -909,6 +890,24 @@ fun ProviderSettingsScreen(
                 )
             }
         }
+    }
+}
+
+/** The lime "Active" marker shown beside the provider that config.provider currently selects. */
+@Composable
+private fun ActiveProviderPill(active: Boolean) {
+    if (!active) return
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.extra.accentSoft
+    ) {
+        Text(
+            text = "Active",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(horizontal = Spacing.md, vertical = 3.dp)
+        )
     }
 }
 

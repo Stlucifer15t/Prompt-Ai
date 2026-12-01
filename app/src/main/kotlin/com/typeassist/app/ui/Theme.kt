@@ -298,22 +298,28 @@ val AppTypography = Typography(
     )
 )
 
-/** Monospace is the voice of the product: every trigger, pattern and code fragment. */
-val MonoFamily: FontFamily = FontFamily.Monospace
+/**
+ * Identifiers (triggers, model ids, URLs) once had a monospace voice; on several devices
+ * `FontFamily.Monospace` renders as a decorative font, so identifiers now set in Nunito like
+ * everything else and are distinguished by their chip container instead. The name is kept so
+ * existing call sites keep compiling.
+ */
+val MonoFamily: FontFamily = AppFontFamily
 
 /**
  * ============================== SHAPE ==============================
  *
- * Deliberately restrained. 12-14dp is the workhorse (cards, panels, sheets); larger radii are only
- * used for the pill-shaped elements (chips, the floating overlay) which build their own shape. The
- * old 24-32dp balloon cards are gone.
+ * A three-step ladder, used without exception: 14dp for controls (buttons, fields, small tiles),
+ * 20dp for cards and grouped lists, 28dp for hero surfaces - the home hero, dialogs, bottom sheets
+ * and the bottom bar. Pills (chips, status pills, the floating overlay) build their own full-round
+ * shape on top of this ladder.
  */
 private val AppShapes = Shapes(
-    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(6.dp),
-    small = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-    medium = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-    large = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
+    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+    small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+    medium = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+    large = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(28.dp)
 )
 
 /**

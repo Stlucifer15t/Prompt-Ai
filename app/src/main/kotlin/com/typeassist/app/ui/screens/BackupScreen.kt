@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,9 +32,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,7 +55,7 @@ import com.typeassist.app.ui.components.AppDialog
 import com.typeassist.app.ui.components.AppScaffold
 import com.typeassist.app.ui.components.AppTextField
 import com.typeassist.app.ui.components.AppTopBar
-import com.typeassist.app.ui.components.GroupCard
+import com.typeassist.app.ui.components.CollapsibleCard
 import com.typeassist.app.ui.components.InlineError
 import com.typeassist.app.ui.components.InlineSuccess
 import com.typeassist.app.ui.components.NoticeCard
@@ -61,6 +64,7 @@ import com.typeassist.app.ui.components.PrimaryButton
 import com.typeassist.app.ui.components.ScreenIntro
 import com.typeassist.app.ui.components.SecondaryButton
 import com.typeassist.app.ui.components.SectionHeader
+import com.typeassist.app.ui.components.SegmentedTabs
 import com.typeassist.app.ui.components.SmallButton
 import com.typeassist.app.ui.components.SwitchRow
 import com.typeassist.app.utils.BackupManager
@@ -69,10 +73,10 @@ import kotlinx.coroutines.launch
 /**
  * ============================== BACKUP & RESTORE ==============================
  *
- * One file, everything inside: settings, API profiles, commands, snippets and history. The screen
- * is a single column of decisions, in the order people actually make them - save a copy, then (only
- * if needed) restore one. The raw JSON editor sits at the bottom, clearly marked as advanced,
- * because it edits the same data without any of the safety nets.
+ * One file, everything inside: settings, API profiles, commands, snippets and history. Two tabs,
+ * in the order people actually make the decisions: save a copy first, then (only if needed)
+ * restore one. The raw JSON editor sits at the bottom of the Backup tab, clearly marked as
+ * advanced, because it edits the same data without any of the safety nets.
  */
 @Composable
 fun BackupScreen(
@@ -97,7 +101,8 @@ fun BackupScreen(
     var jsonText by remember { mutableStateOf(gson.toJson(config)) }
     var jsonMessage by remember { mutableStateOf<String?>(null) }
     var jsonMessageIsError by remember { mutableStateOf(false) }
-    var jsonEditorOpen by remember { mutableStateOf(false) }
+
+    var backupTab by rememberSaveable(key = "backup_tab") { mutableIntStateOf(0) }
 
     val createLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/octet-stream")
@@ -173,172 +178,179 @@ fun BackupScreen(
     AppScaffold(
         topBar = { AppTopBar(title = "Backup & restore", onBack = onBack) }
     ) { padding ->
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(
-                start = Spacing.screen,
-                end = Spacing.screen,
-                top = Spacing.sm,
-                bottom = Spacing.xxxl
-            ),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                .padding(padding)
         ) {
-            item {
-                ScreenIntro(
-                    "Settings, provider profiles, API keys, commands, snippets and history travel " +
-                        "together in one file with the .tabak extension."
+            SegmentedTabs(
+                items = listOf("Backup", "Restore"),
+                selectedIndex = backupTab,
+                onSelect = { backupTab = it },
+                modifier = Modifier.padding(
+                    start = Spacing.screen,
+                    end = Spacing.screen,
+                    top = Spacing.sm,
+                    bottom = Spacing.xs
                 )
-            }
+            )
 
-            if (statusMessage != null) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = Spacing.screen,
+                    end = Spacing.screen,
+                    top = Spacing.xs,
+                    bottom = Spacing.xxxl
+                ),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
                 item {
-                    if (statusIsError) {
-                        InlineError(statusMessage!!)
-                    } else {
-                        InlineSuccess(statusMessage!!)
+                    ScreenIntro(
+                        "Settings, provider profiles, API keys, commands, snippets and history travel " +
+                            "together in one file with the .tabak extension."
+                    )
+                }
+
+                if (statusMessage != null) {
+                    item {
+                        if (statusIsError) {
+                            InlineError(statusMessage!!)
+                        } else {
+                            InlineSuccess(statusMessage!!)
+                        }
                     }
                 }
-            }
 
-            item { SectionHeader(title = "Save a backup") }
-            item {
-                AppCard {
-                    Text(
-                        text = "Write everything to a single file you choose. Useful before switching " +
-                            "device, reinstalling, or experimenting with settings.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(Spacing.md))
-                    PrimaryButton(
-                        text = "Create backup file",
-                        onClick = {
-                            backupPassword = ""
-                            useEncryption = false
-                            showBackupSheet = true
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        icon = Icons.Default.FileDownload
-                    )
-                }
-            }
-
-            item { SectionHeader(title = "Restore a backup") }
-            item {
-                AppCard {
-                    Text(
-                        text = "Restoring replaces the current settings, commands, snippets and " +
-                            "history with the contents of the file. There is no undo.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(Spacing.md))
-                    SecondaryButton(
-                        text = "Choose backup file",
-                        onClick = { openLauncher.launch(arrayOf("*/*")) },
-                        modifier = Modifier.fillMaxWidth(),
-                        icon = Icons.Default.FileUpload
-                    )
-                }
-            }
-
-            item {
-                NoticeCard(
-                    title = "The file contains your API keys",
-                    message = "Anyone with the file can read your provider keys and, if history is " +
-                        "kept, the text you have worked on. Encrypt it with a password if you plan " +
-                        "to store or share it.",
-                    tone = NoticeTone.Warning,
-                    icon = Icons.Default.Lock
-                )
-            }
-
-            item { SectionHeader(title = "Advanced") }
-            item {
-                GroupCard {
-                    SwitchRow(
-                        title = "Edit settings as raw JSON",
-                        description = "The same data the backup contains, editable by hand. Mistakes " +
-                            "here can break configuration without warning.",
-                        checked = jsonEditorOpen,
-                        onCheckedChange = { jsonEditorOpen = it }
-                    )
-                }
-            }
-
-            if (jsonEditorOpen) {
-                item {
-                    AppCard {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.DataObject,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(Sizes.icon)
-                            )
-                            Spacer(Modifier.width(Spacing.sm))
+                if (backupTab == 0) {
+                    item { SectionHeader(title = "Save a backup") }
+                    item {
+                        AppCard {
                             Text(
-                                text = "Current configuration",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f)
+                                text = "Write everything to a single file you choose. Useful before switching " +
+                                    "device, reinstalling, or experimenting with settings.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            SmallButton(text = "Reset view", onClick = {
-                                jsonText = gson.toJson(config)
-                                jsonMessage = null
-                            })
+                            Spacer(Modifier.height(Spacing.md))
+                            PrimaryButton(
+                                text = "Create backup file",
+                                onClick = {
+                                    backupPassword = ""
+                                    useEncryption = false
+                                    showBackupSheet = true
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                icon = Icons.Default.FileDownload
+                            )
                         }
-                        Spacer(Modifier.height(Spacing.sm))
-                        AppTextField(
-                            value = jsonText,
-                            onValueChange = {
-                                jsonText = it
-                                jsonMessage = null
-                            },
-                            placeholder = "{ }",
-                            monospace = true,
-                            singleLine = false,
-                            minLines = 10,
-                            supporting = "Keys and tokens appear here in plain text."
+                    }
+
+                    item {
+                        NoticeCard(
+                            title = "The file contains your API keys",
+                            message = "Anyone with the file can read your provider keys and, if history is " +
+                                "kept, the text you have worked on. Encrypt it with a password if you plan " +
+                                "to store or share it.",
+                            tone = NoticeTone.Warning,
+                            icon = Icons.Default.Lock
                         )
-                        if (jsonMessage != null) {
+                    }
+
+                    item {
+                        CollapsibleCard(
+                            title = "Advanced",
+                            description = "Edit settings as raw JSON."
+                        ) {
                             Spacer(Modifier.height(Spacing.sm))
-                            if (jsonMessageIsError) {
-                                InlineError(jsonMessage!!)
-                            } else {
-                                InlineSuccess(jsonMessage!!)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.DataObject,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(Sizes.icon)
+                                )
+                                Spacer(Modifier.width(Spacing.sm))
+                                Text(
+                                    text = "Current configuration",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                SmallButton(text = "Reset view", onClick = {
+                                    jsonText = gson.toJson(config)
+                                    jsonMessage = null
+                                })
+                            }
+                            Spacer(Modifier.height(Spacing.sm))
+                            AppTextField(
+                                value = jsonText,
+                                onValueChange = {
+                                    jsonText = it
+                                    jsonMessage = null
+                                },
+                                placeholder = "{ }",
+                                monospace = true,
+                                singleLine = false,
+                                minLines = 10,
+                                supporting = "Keys and tokens appear here in plain text."
+                            )
+                            if (jsonMessage != null) {
+                                Spacer(Modifier.height(Spacing.sm))
+                                if (jsonMessageIsError) {
+                                    InlineError(jsonMessage!!)
+                                } else {
+                                    InlineSuccess(jsonMessage!!)
+                                }
+                            }
+                            Spacer(Modifier.height(Spacing.md))
+                            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                SecondaryButton(
+                                    text = "Copy JSON",
+                                    onClick = {
+                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        clipboard.setPrimaryClip(ClipData.newPlainText("Prompt AI configuration", jsonText))
+                                        jsonMessage = "Configuration copied to the clipboard."
+                                        jsonMessageIsError = false
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                SecondaryButton(
+                                    text = "Apply",
+                                    onClick = {
+                                        try {
+                                            val parsed = ConfigMigrations.apply(
+                                                LoadingIndicatorStyle.sanitize(gson.fromJson(jsonText, AppConfig::class.java))
+                                            )
+                                            onSave(parsed)
+                                            jsonMessage = "Configuration applied."
+                                            jsonMessageIsError = false
+                                        } catch (e: Exception) {
+                                            jsonMessage = "That JSON could not be parsed: ${e.message}"
+                                            jsonMessageIsError = true
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                         }
-                        Spacer(Modifier.height(Spacing.md))
-                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            SecondaryButton(
-                                text = "Copy JSON",
-                                onClick = {
-                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    clipboard.setPrimaryClip(ClipData.newPlainText("Prompt AI configuration", jsonText))
-                                    jsonMessage = "Configuration copied to the clipboard."
-                                    jsonMessageIsError = false
-                                },
-                                modifier = Modifier.weight(1f)
+                    }
+                } else {
+                    item { SectionHeader(title = "Restore a backup") }
+                    item {
+                        AppCard {
+                            Text(
+                                text = "Restoring replaces the current settings, commands, snippets and " +
+                                    "history with the contents of the file. There is no undo.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            PrimaryButton(
-                                text = "Apply",
-                                onClick = {
-                                    try {
-                                        val parsed = ConfigMigrations.apply(
-                                            LoadingIndicatorStyle.sanitize(gson.fromJson(jsonText, AppConfig::class.java))
-                                        )
-                                        onSave(parsed)
-                                        jsonMessage = "Configuration applied."
-                                        jsonMessageIsError = false
-                                    } catch (e: Exception) {
-                                        jsonMessage = "That JSON could not be parsed: ${e.message}"
-                                        jsonMessageIsError = true
-                                    }
-                                },
-                                modifier = Modifier.weight(1f)
+                            Spacer(Modifier.height(Spacing.md))
+                            SecondaryButton(
+                                text = "Choose backup file",
+                                onClick = { openLauncher.launch(arrayOf("*/*")) },
+                                modifier = Modifier.fillMaxWidth(),
+                                icon = Icons.Default.FileUpload
                             )
                         }
                     }

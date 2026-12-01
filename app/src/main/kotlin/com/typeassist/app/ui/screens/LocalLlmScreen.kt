@@ -46,6 +46,7 @@ import com.typeassist.app.ui.components.AppScaffold
 import com.typeassist.app.ui.components.AppTextField
 import com.typeassist.app.ui.components.AppTopBar
 import com.typeassist.app.ui.components.CardFact
+import com.typeassist.app.ui.components.CollapsibleCard
 import com.typeassist.app.ui.components.DangerButton
 import com.typeassist.app.ui.components.GhostButton
 import com.typeassist.app.ui.components.GroupCard
@@ -55,6 +56,7 @@ import com.typeassist.app.ui.components.PrimaryButton
 import com.typeassist.app.ui.components.RowDivider
 import com.typeassist.app.ui.components.ScreenIntro
 import com.typeassist.app.ui.components.SectionHeader
+import com.typeassist.app.ui.components.SecondaryButton
 import com.typeassist.app.ui.components.SettingRow
 import com.typeassist.app.ui.components.SmallButton
 import com.typeassist.app.ui.components.StatusPill
@@ -138,7 +140,7 @@ fun LocalLlmScreen(
     val looksLikeReasoningModel = isReasoningModel(modelPath)
 
     AppScaffold(
-        topBar = { AppTopBar(title = "Local model", onBack = onBack) }
+        topBar = { AppTopBar(title = "Local model", onBack = onBack, large = true) }
     ) { padding ->
         LazyColumn(
             modifier = Modifier
@@ -276,38 +278,42 @@ fun LocalLlmScreen(
                 }
             }
 
-            if (looksLikeReasoningModel) {
+            if (looksLikeReasoningModel || disableReasoning) {
                 item {
-                    NoticeCard(
-                        title = "Reasoning model detected",
-                        message = "This model writes its internal thinking (<think>…</think>) before " +
-                            "the answer. Prompt AI strips it from the final text automatically, and the " +
-                            "switch below can suppress it completely.",
-                        tone = NoticeTone.Info,
-                        icon = Icons.Default.Info
-                    )
-                }
-            }
-
-            item {
-                GroupCard {
-                    SwitchRow(
-                        title = "Disable reasoning output",
-                        description = if (looksLikeReasoningModel) {
-                            "Sends a /no_think hint and removes <think> blocks from the answer."
-                        } else {
-                            "For reasoning models: suppress thinking tokens and strip <think> blocks."
-                        },
-                        checked = disableReasoning,
-                        onCheckedChange = {
-                            disableReasoning = it
-                            onSave(
-                                config.copy(
-                                    localLlmConfig = config.localLlmConfig.copy(disableReasoning = it)
-                                )
+                    CollapsibleCard(
+                        title = "Advanced",
+                        description = "Reasoning-model handling.",
+                        initiallyExpanded = looksLikeReasoningModel
+                    ) {
+                        NoticeCard(
+                            title = "Reasoning model detected",
+                            message = "This model writes its internal thinking (<think>…</think>) before " +
+                                "the answer. Prompt AI strips it from the final text automatically, and the " +
+                                "switch below can suppress it completely.",
+                            tone = NoticeTone.Info,
+                            icon = Icons.Default.Info
+                        )
+                        Spacer(Modifier.height(Spacing.sm))
+                        GroupCard {
+                            SwitchRow(
+                                title = "Disable reasoning output",
+                                description = if (looksLikeReasoningModel) {
+                                    "Sends a /no_think hint and removes <think> blocks from the answer."
+                                } else {
+                                    "For reasoning models: suppress thinking tokens and strip <think> blocks."
+                                },
+                                checked = disableReasoning,
+                                onCheckedChange = {
+                                    disableReasoning = it
+                                    onSave(
+                                        config.copy(
+                                            localLlmConfig = config.localLlmConfig.copy(disableReasoning = it)
+                                        )
+                                    )
+                                }
                             )
                         }
-                    )
+                    }
                 }
             }
 
@@ -438,7 +444,7 @@ fun LocalLlmScreen(
                             downloading = false
                         })
                     } else {
-                        PrimaryButton(
+                        SecondaryButton(
                             text = "Download model",
                             onClick = {
                                 if (downloadUrl.isBlank()) {

@@ -32,11 +32,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.typeassist.app.ui.MonoFamily
 import com.typeassist.app.ui.Sizes
 import com.typeassist.app.ui.Spacing
 import com.typeassist.app.ui.extra
@@ -61,6 +62,7 @@ fun AppTopBar(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     subtitle: String? = null,
+    large: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     Surface(color = MaterialTheme.colorScheme.background) {
@@ -87,7 +89,11 @@ fun AppTopBar(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = if (large) {
+                        MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
+                    } else {
+                        MaterialTheme.typography.titleLarge
+                    },
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -253,6 +259,9 @@ fun AppCard(
         CardTone.Warning -> BorderStroke(Sizes.hairline, MaterialTheme.extra.warning.copy(alpha = 0.35f))
         CardTone.Critical -> BorderStroke(Sizes.hairline, scheme.error.copy(alpha = 0.35f))
     }
+    // A very soft lift in light mode only: on paper, cards float a little; on charcoal and AMOLED
+    // the hairline does the separating and any shadow would glow.
+    val lightMode = scheme.background.luminance() > 0.5f
 
     Surface(
         modifier = modifier
@@ -262,7 +271,7 @@ fun AppCard(
         color = container,
         border = if (border) stroke else null,
         tonalElevation = 0.dp,
-        shadowElevation = 0.dp
+        shadowElevation = if (lightMode && tone == CardTone.Surface) 1.dp else 0.dp
     ) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
     }
@@ -291,7 +300,8 @@ fun GroupCard(
 
 /**
  * A single labelled chip: used for triggers, model ids, provider names - anything the user needs to
- * recognise as an exact string. Monospace, because these are identifiers, not prose.
+ * recognise as an exact string. Set in Nunito (a monospace family renders as a decorative font on
+ * some devices) and ellipsised when the identifier overflows.
  */
 @Composable
 fun MonoChip(
@@ -322,9 +332,9 @@ fun MonoChip(
             text = text,
             modifier = Modifier.padding(horizontal = Spacing.sm, vertical = 5.dp),
             style = MaterialTheme.typography.labelMedium,
-            fontFamily = MonoFamily,
             color = content,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

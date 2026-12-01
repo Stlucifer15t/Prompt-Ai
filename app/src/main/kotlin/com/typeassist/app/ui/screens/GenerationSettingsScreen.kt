@@ -2,6 +2,7 @@ package com.typeassist.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -20,15 +21,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.GenConfig
 import com.typeassist.app.data.GenerationSettings
 import com.typeassist.app.ui.MonoFamily
 import com.typeassist.app.ui.Spacing
-import com.typeassist.app.ui.components.AppCard
 import com.typeassist.app.ui.components.AppScaffold
 import com.typeassist.app.ui.components.AppTopBar
 import com.typeassist.app.ui.components.ChoiceRow
+import com.typeassist.app.ui.components.CollapsibleCard
 import com.typeassist.app.ui.components.GroupCard
 import com.typeassist.app.ui.components.NoticeCard
 import com.typeassist.app.ui.components.NoticeTone
@@ -99,7 +101,7 @@ fun GenerationSettingsScreen(
                 top = Spacing.sm,
                 bottom = Spacing.xxxl
             ),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+            verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             item {
                 ScreenIntro(
@@ -109,19 +111,21 @@ fun GenerationSettingsScreen(
             }
 
             item {
-                SettingRow(
-                    title = "Used by",
-                    description = "Cloud providers use these values.",
-                    icon = Icons.Default.Speed
-                ) {
-                    StatusPill(
-                        text = providerName,
-                        tone = if (config.provider == "local") StatusTone.Idle else StatusTone.Active
-                    )
+                GroupCard {
+                    SettingRow(
+                        title = "Used by",
+                        description = "Cloud providers use these values.",
+                        icon = Icons.Default.Speed
+                    ) {
+                        StatusPill(
+                            text = providerName,
+                            tone = if (config.provider == "local") StatusTone.Idle else StatusTone.Active
+                        )
+                    }
                 }
             }
 
-            item { SectionHeader(title = "Starting point") }
+            item { SectionHeader(title = "Presets") }
             item {
                 GroupCard {
                     GenerationSettings.PRESETS.forEachIndexed { index, preset ->
@@ -141,21 +145,21 @@ fun GenerationSettingsScreen(
                 }
             }
 
+            item { SectionHeader(title = "Sampling") }
             item {
-                SettingRow(
-                    title = "Temperature",
-                    description = GenerationSettings.describeTemperature(temperature.toDouble())
-                ) {
-                    Text(
-                        text = GenerationSettings.formatTemperature(temperature.toDouble()),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
-            item {
-                AppCard {
+                GroupCard {
+                    SettingRow(
+                        title = "Temperature",
+                        description = GenerationSettings.describeTemperature(temperature.toDouble())
+                    ) {
+                        Text(
+                            text = GenerationSettings.formatTemperature(temperature.toDouble()),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                     Slider(
+                        modifier = Modifier.padding(horizontal = Spacing.card),
                         value = temperature,
                         onValueChange = { temperature = it },
                         onValueChangeFinished = { save() },
@@ -163,20 +167,19 @@ fun GenerationSettingsScreen(
                             GenerationSettings.MAX_TEMPERATURE.toFloat(),
                         steps = 19
                     )
-
-                    RowDivider(insetStart = false)
-                    Spacer(Modifier.height(Spacing.sm))
+                    RowDivider()
                     SettingRow(
                         title = "Top-P",
                         description = GenerationSettings.describeTopP(topP.toDouble())
                     ) {
                         Text(
                             text = GenerationSettings.formatTopP(topP.toDouble()),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                     Slider(
+                        modifier = Modifier.padding(horizontal = Spacing.card),
                         value = topP,
                         onValueChange = { topP = it },
                         onValueChangeFinished = { save() },
@@ -184,39 +187,47 @@ fun GenerationSettingsScreen(
                             GenerationSettings.MAX_TOP_P.toFloat(),
                         steps = 18
                     )
+                }
+            }
 
-                    RowDivider(insetStart = false)
-                    Spacer(Modifier.height(Spacing.sm))
+            item { SectionHeader(title = "Length") }
+            item {
+                GroupCard {
                     SettingRow(
                         title = "Max tokens",
                         description = GenerationSettings.describeMaxTokens(maxTokens.toInt())
                     ) {
                         Text(
                             text = GenerationSettings.formatMaxTokens(maxTokens.toInt()),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                     Slider(
+                        modifier = Modifier.padding(horizontal = Spacing.card),
                         value = maxTokens,
                         onValueChange = { maxTokens = it },
                         onValueChangeFinished = { save() },
                         valueRange = 0f..GenerationSettings.MAX_MAX_TOKENS.toFloat(),
                         steps = 15
                     )
-
-                    Spacer(Modifier.height(Spacing.md))
-                    SmallButton(
-                        text = "Reset to defaults",
-                        enabled = !isDefault,
-                        onClick = {
-                            val defaults = GenerationSettings.defaults()
-                            temperature = defaults.temperature.toFloat()
-                            topP = defaults.topP.toFloat()
-                            maxTokens = defaults.maxTokens.toFloat()
-                            save()
-                        }
-                    )
+                    RowDivider()
+                    Row(
+                        modifier = Modifier.padding(horizontal = Spacing.card, vertical = Spacing.sm),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SmallButton(
+                            text = "Reset to defaults",
+                            enabled = !isDefault,
+                            onClick = {
+                                val defaults = GenerationSettings.defaults()
+                                temperature = defaults.temperature.toFloat()
+                                topP = defaults.topP.toFloat()
+                                maxTokens = defaults.maxTokens.toFloat()
+                                save()
+                            }
+                        )
+                    }
                 }
             }
 
@@ -233,13 +244,10 @@ fun GenerationSettingsScreen(
             }
 
             item {
-                AppCard {
-                    Text(
-                        text = "Sent with each request",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(Modifier.height(Spacing.sm))
+                CollapsibleCard(
+                    title = "Advanced",
+                    description = "Exact values sent with each request"
+                ) {
                     Text(
                         text = buildString {
                             append("temperature ")
@@ -271,18 +279,20 @@ fun GenerationSettingsScreen(
             }
 
             item {
-                SettingRow(
-                    title = "Local model values",
-                    description = "On-device models are tuned separately, with a token budget that " +
-                        "suits a phone.",
-                    icon = Icons.Default.Memory,
-                    onClick = onNavigateLocal
-                ) {
-                    Text(
-                        text = "${config.localLlmConfig.maxTokens} tokens",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                GroupCard {
+                    SettingRow(
+                        title = "Local model values",
+                        description = "On-device models are tuned separately, with a token budget that " +
+                            "suits a phone.",
+                        icon = Icons.Default.Memory,
+                        onClick = onNavigateLocal
+                    ) {
+                        Text(
+                            text = "${config.localLlmConfig.maxTokens} tokens",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }

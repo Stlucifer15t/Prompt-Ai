@@ -51,6 +51,7 @@ import com.typeassist.app.ui.components.AppTextField
 import com.typeassist.app.ui.components.AppTopBar
 import com.typeassist.app.ui.components.CardTone
 import com.typeassist.app.ui.components.ChoiceRow
+import com.typeassist.app.ui.components.CollapsibleCard
 import com.typeassist.app.ui.components.GhostButton
 import com.typeassist.app.ui.components.GroupCard
 import com.typeassist.app.ui.components.LOADING_STYLES
@@ -116,9 +117,8 @@ fun AppearanceSettingsScreen(
                 ScreenIntro("Pick how Prompt AI looks, and how it behaves while it is working.")
             }
 
-            item { SectionHeader(title = "Theme") }
             item {
-                GroupCard {
+                GroupCard(title = "Theme") {
                     listOf(
                         Triple(AppThemeMode.SYSTEM, "System", "Follow your device's light or dark setting."),
                         Triple(AppThemeMode.LIGHT, "Light", "Warm paper, white cards, deep lime accent."),
@@ -138,9 +138,8 @@ fun AppearanceSettingsScreen(
                 }
             }
 
-            item { SectionHeader(title = "Floating controls") }
             item {
-                GroupCard {
+                GroupCard(title = "Floating controls") {
                     SwitchRow(
                         title = "Undo button",
                         description = "Offers a one-tap undo right after text is replaced.",
@@ -174,9 +173,8 @@ fun AppearanceSettingsScreen(
                     )
                 }
 
-                item { SectionHeader(title = "Indicator style") }
                 item {
-                    GroupCard {
+                    GroupCard(title = "Indicator style") {
                         LOADING_STYLES.forEachIndexed { index, option ->
                             ChoiceRow(
                                 title = option.name,
@@ -247,9 +245,12 @@ fun AppearanceSettingsScreen(
                     }
                 }
 
-                item { SectionHeader(title = "Indicator size") }
                 item {
-                    AppCard {
+                    CollapsibleCard(
+                        title = "Advanced",
+                        description = "Fine-tune the indicator size."
+                    ) {
+                        Spacer(Modifier.height(Spacing.sm))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = "Size",
