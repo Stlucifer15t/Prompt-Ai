@@ -153,11 +153,10 @@ fun ProviderSettingsScreen(
     val geminiHistory = ModelSelectionPreferences.forEndpoint(preferences, "gemini", "gemini")
     val customHistory = ModelSelectionPreferences.forEndpoint(preferences, "custom", customBaseUrl)
     val geminiFavorites = geminiHistory.filter { it.isFavorite }.map { it.modelId }.distinct()
-    val geminiRecents = geminiHistory.filter { it.lastSelectedAt > 0L }
-        .sortedByDescending { it.lastSelectedAt }.map { it.modelId }.distinct()
     val customFavorites = customHistory.filter { it.isFavorite }.map { it.modelId }.distinct()
-    val customRecents = customHistory.filter { it.lastSelectedAt > 0L }
-        .sortedByDescending { it.lastSelectedAt }.map { it.modelId }.distinct()
+    // Recents expire after a day: only selections made in the last 24 hours are suggested.
+    val geminiRecents = ModelSelectionPreferences.recentModelIds(preferences, "gemini", "gemini")
+    val customRecents = ModelSelectionPreferences.recentModelIds(preferences, "custom", customBaseUrl)
 
     fun recordModelSelection(provider: String, endpoint: String, model: String) {
         if (model.isBlank()) return
