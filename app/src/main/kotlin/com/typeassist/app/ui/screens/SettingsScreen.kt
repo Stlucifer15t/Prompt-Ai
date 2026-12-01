@@ -130,7 +130,7 @@ private data class SettingsSearchEntry(
     val route: String
 )
 
-private fun settingsSearchEntries(config: AppConfig): List<SettingsSearchEntry> = listOf(
+private fun settingsSearchEntries(): List<SettingsSearchEntry> = listOf(
     // Assistant
     SettingsSearchEntry(
         "Provider & model",
@@ -315,12 +315,6 @@ fun SettingsScreen(
         "local" -> "On-device model"
         else -> config.provider.replaceFirstChar { it.uppercase() }
     }
-    val themeLabel = when (AppThemeMode.sanitize(themeMode)) {
-        AppThemeMode.LIGHT -> "Light"
-        AppThemeMode.DARK -> "Dark"
-        AppThemeMode.AMOLED -> "AMOLED black"
-        else -> "System"
-    }
 
     var query by remember { mutableStateOf("") }
     var savedTab by rememberSaveable(key = "settings_tab") { mutableStateOf(0) }
@@ -328,7 +322,7 @@ fun SettingsScreen(
     val pagerState = rememberPagerState(initialPage = savedTab) { settingsTabs.size }
     LaunchedEffect(pagerState.currentPage) { savedTab = pagerState.currentPage }
 
-    val searchEntries = remember(config) { settingsSearchEntries(config) }
+    val searchEntries = remember { settingsSearchEntries() }
     val openSearchResult: (SettingsSearchEntry) -> Unit = { entry ->
         query = ""
         if (entry.route.startsWith("http")) {
