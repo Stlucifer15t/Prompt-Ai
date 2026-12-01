@@ -20,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.typeassist.app.ui.Spacing
+import com.typeassist.app.ui.extra
 
 /**
  * ============================== TABS ==============================
