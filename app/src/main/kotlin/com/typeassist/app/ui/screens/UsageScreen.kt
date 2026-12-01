@@ -6,13 +6,16 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -102,6 +105,7 @@ fun UsageContent(
 
     val sessionTotals = UsageTracker.sessionTotals()
     val allTimeTotals = UsageTracker.allTimeTotals()
+    val allTimeTokens = allTime.sumOf { it.totalTokens }
 
     LazyColumn(
         modifier = Modifier
@@ -124,33 +128,42 @@ fun UsageContent(
             }
         }
 
-        item { SectionHeader(title = "This session") }
-        item {
-            AppCard {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    UsageFigure(
-                        value = sessionTotals.requests.toString(),
-                        label = if (sessionTotals.requests == 1) "request" else "requests",
-                        modifier = Modifier.weight(1f)
-                    )
-                    UsageFigure(
-                        value = UsageTracker.formatTokens(sessionTotals.totalTokens),
-                        label = "tokens",
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Spacer(Modifier.height(Spacing.sm))
-                Text(
-                    text = "Sent ${UsageTracker.formatTokens(sessionTotals.promptTokens)} · " +
-                        "Received ${UsageTracker.formatTokens(sessionTotals.completionTokens)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = MonoFamily,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (sessionTotals.requests > 0) {
-                    Spacer(Modifier.height(Spacing.xxs))
+        if (allTimeTotals.hasNumbers) {
+            item { SectionHeader(title = "In total") }
+            item {
+                AppCard {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        UsageFigure(
+                            value = allTimeTotals.requests.toString(),
+                            label = if (allTimeTotals.requests == 1) "request" else "requests",
+                            modifier = Modifier.weight(1f)
+                        )
+                        UsageFigure(
+                            value = UsageTracker.formatTokens(allTimeTotals.totalTokens),
+                            label = "tokens",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Spacer(Modifier.height(Spacing.sm))
                     Text(
-                        text = estimateNote(sessionTotals.estimatedRequests, sessionTotals.requests),
+                        text = "Sent ${UsageTracker.formatTokens(allTimeTotals.promptTokens)} · " +
+                            "Received ${UsageTracker.formatTokens(allTimeTotals.completionTokens)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = MonoFamily,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (allTimeTotals.requests > 0) {
+                        Spacer(Modifier.height(Spacing.xxs))
+                        Text(
+                            text = estimateNote(allTimeTotals.estimatedRequests, allTimeTotals.requests),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(Modifier.height(Spacing.sm))
+                    Text(
+                        text = "Kept on this device only, and only as numbers: no text from any " +
+                            "conversation is stored here.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -158,7 +171,32 @@ fun UsageContent(
             }
         }
 
+        if (allTime.isNotEmpty()) {
+            item { SectionHeader(title = "By provider") }
+            items(allTime) { row ->
+                ProviderUsageCard(
+                    provider = row.provider,
+                    model = row.model,
+                    requests = row.requests,
+                    promptTokens = row.promptTokens,
+                    completionTokens = row.completionTokens,
+                    share = if (allTimeTokens > 0) {
+                        row.totalTokens.toFloat() / allTimeTokens.toFloat()
+                    } else {
+                        0f
+                    }
+                )
+            }
+            item {
+                SmallButton(
+                    text = "Reset totals",
+                    onClick = { showResetDialog = true }
+                )
+            }
+        }
+
         if (session.isNotEmpty()) {
+            item { SectionHeader(title = "This session") }
             item {
                 GroupCard {
                     session.forEachIndexed { index, row ->
@@ -188,65 +226,15 @@ fun UsageContent(
                     }
                 )
             }
-        } else {
+        }
+
+        if (!allTimeTotals.hasNumbers && session.isEmpty()) {
             item {
                 EmptyState(
                     icon = Icons.Default.Speed,
                     title = "Nothing yet",
                     description = "Token counts appear here after the first command is processed."
                 )
-            }
-        }
-
-        item { SectionHeader(title = "In total") }
-        if (allTimeTotals.hasNumbers) {
-            item {
-                AppCard {
-                    Text(
-                        text = "${UsageTracker.formatTokens(allTimeTotals.totalTokens)} tokens across " +
-                            "${allTimeTotals.requests} " +
-                            (if (allTimeTotals.requests == 1) "request" else "requests"),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(Modifier.height(Spacing.xxs))
-                    Text(
-                        text = "Kept on this device only, and only as numbers: no text from any " +
-                            "conversation is stored here.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            item {
-                GroupCard {
-                    allTime.forEachIndexed { index, row ->
-                        SettingRow(
-                            title = "${UsageTracker.providerLabel(row.provider)} · " +
-                                UsageTracker.shortModel(row.model),
-                            description = "${row.requests} " +
-                                (if (row.requests == 1) "request" else "requests") +
-                                " · ${UsageTracker.formatTokens(row.totalTokens)} tokens"
-                        )
-                        if (index != allTime.lastIndex) RowDivider()
-                    }
-                }
-            }
-            item {
-                SmallButton(
-                    text = "Reset totals",
-                    onClick = { showResetDialog = true }
-                )
-            }
-        } else {
-            item {
-                AppCard {
-                    Text(
-                        text = "No totals stored yet. They start counting with the next command.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
             }
         }
 
@@ -305,6 +293,58 @@ fun UsageContent(
                 refresh()
             },
             onDismiss = { showResetDialog = false }
+        )
+    }
+}
+
+/**
+ * One provider-and-model row as a card, with this row's share of all tokens as a bar. Shared by
+ * the standalone usage screen and the Usage tab inside History.
+ */
+@Composable
+internal fun ProviderUsageCard(
+    provider: String,
+    model: String,
+    requests: Int,
+    promptTokens: Long,
+    completionTokens: Long,
+    share: Float
+) {
+    AppCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = UsageTracker.providerLabel(provider),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = UsageTracker.shortModel(model),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                text = UsageTracker.formatTokens(promptTokens + completionTokens),
+                style = MaterialTheme.typography.titleMedium,
+                fontFamily = MonoFamily,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+        Spacer(Modifier.height(Spacing.sm))
+        Text(
+            text = "$requests ${if (requests == 1) "request" else "requests"} · " +
+                "Sent ${UsageTracker.formatTokens(promptTokens)} · " +
+                "Received ${UsageTracker.formatTokens(completionTokens)}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(Spacing.sm))
+        LinearProgressIndicator(
+            progress = { share.coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.primary,
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
         )
     }
 }

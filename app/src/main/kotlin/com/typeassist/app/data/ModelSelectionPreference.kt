@@ -14,6 +14,26 @@ data class ModelSelectionPreference(
 object ModelSelectionPreferences {
     private const val MAX_STORED_MODELS = 100
 
+    /** How long a selection counts as "recent" in the model picker: one day. */
+    const val RECENT_WINDOW_MS = 24L * 60L * 60L * 1000L
+
+    /**
+     * The model IDs selected on this endpoint within [RECENT_WINDOW_MS], newest first. Older
+     * selections stay stored (a favourite or a re-selection revives them) but stop being
+     * suggested as recent, so the picker never fills up with stale entries.
+     */
+    fun recentModelIds(
+        preferences: List<ModelSelectionPreference>?,
+        provider: String,
+        endpoint: String,
+        now: Long = System.currentTimeMillis()
+    ): List<String> =
+        forEndpoint(preferences, provider, endpoint)
+            .filter { it.lastSelectedAt > 0L && now - it.lastSelectedAt <= RECENT_WINDOW_MS }
+            .sortedByDescending { it.lastSelectedAt }
+            .map { it.modelId }
+            .distinct()
+
     fun forEndpoint(
         preferences: List<ModelSelectionPreference>?,
         provider: String,

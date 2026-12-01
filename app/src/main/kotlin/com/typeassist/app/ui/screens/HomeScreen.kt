@@ -7,8 +7,11 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,14 +24,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Accessibility
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Science
-import androidx.compose.material.icons.filled.Accessibility
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -42,7 +46,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -58,28 +67,29 @@ import com.typeassist.app.ui.components.AppDialog
 import com.typeassist.app.ui.components.AppMark
 import com.typeassist.app.ui.components.AppScaffold
 import com.typeassist.app.ui.components.AppTopBar
-import com.typeassist.app.ui.components.CardFact
 import com.typeassist.app.ui.components.CardTone
 import com.typeassist.app.ui.components.GhostButton
 import com.typeassist.app.ui.components.GroupCard
 import com.typeassist.app.ui.components.MonoChip
-import com.typeassist.app.ui.components.NavRow
 import com.typeassist.app.ui.components.NoticeCard
 import com.typeassist.app.ui.components.NoticeTone
+import com.typeassist.app.ui.components.PrimaryButton
 import com.typeassist.app.ui.components.RowDivider
 import com.typeassist.app.ui.components.SectionHeader
 import com.typeassist.app.ui.components.SmallButton
 import com.typeassist.app.ui.components.StatusPill
 import com.typeassist.app.ui.components.StatusTone
 import com.typeassist.app.ui.components.TriggerDemo
+import com.typeassist.app.ui.extra
 import com.typeassist.app.utils.CrashLog
 
 /**
  * ============================== HOME ==============================
  *
  * Answers three questions, in this order: is the assistant running, what is it running on, and what
- * can I do next. No hero banner, no activity feed, no statistics. When everything is configured the
- * screen is short on purpose; the teaching card only appears while there is something to teach.
+ * can I do next. The hero carries the switch and the provider; everything below it is quiet
+ * structure. When everything is configured the screen is short on purpose; the teaching card only
+ * appears while there is something to teach.
  */
 @Composable
 fun HomeScreen(
@@ -164,7 +174,11 @@ fun HomeScreen(
 
     AppScaffold(
         topBar = {
-            AppTopBar(title = "Prompt AI", subtitle = "Writing tools in every text field")
+            AppTopBar(
+                title = "Prompt AI",
+                subtitle = "Writing tools in every text field",
+                large = true
+            )
         }
     ) { padding ->
         LazyColumn(
@@ -227,7 +241,7 @@ fun HomeScreen(
             // wrote while it was dying, so "it just closes sometimes" becomes something fixable.
             crashReport?.let { report ->
                 item {
-                    AppCard(tone = CardTone.Critical) {
+                    AppCard(tone = CardTone.Critical, contentPadding = PaddingValues(Spacing.card)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = Icons.Default.Error,
@@ -250,8 +264,10 @@ fun HomeScreen(
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(Modifier.height(Spacing.md))
-                        Row {
+                        Spacer(Modifier.height(Spacing.sm))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                        ) {
                             SmallButton(
                                 text = "Copy details",
                                 onClick = {
@@ -267,7 +283,6 @@ fun HomeScreen(
                                     ).show()
                                 }
                             )
-                            Spacer(Modifier.width(Spacing.sm))
                             GhostButton(
                                 text = "Dismiss",
                                 onClick = {
@@ -309,7 +324,10 @@ fun HomeScreen(
                 item {
                     SectionHeader(
                         title = "Your shortcuts",
-                        description = "Type a trigger into any text field to run it."
+                        description = "Type a trigger into any text field to run it.",
+                        trailing = {
+                            GhostButton(text = "Manage", onClick = { onNavigate("commands") })
+                        }
                     )
                 }
                 item {
@@ -322,57 +340,15 @@ fun HomeScreen(
                             )
                             if (index != triggers.lastIndex) RowDivider()
                         }
-                        RowDivider(insetStart = false)
-                        NavRow(
-                            title = "Manage commands",
-                            description = "Edit triggers, inline commands and the gallery.",
-                            icon = Icons.Default.Bolt,
-                            onClick = { onNavigate("commands") }
-                        )
                     }
                 }
             }
 
             item {
-                SectionHeader(title = "Tools")
+                SectionHeader(title = "Explore")
             }
             item {
-                GroupCard {
-                    NavRow(
-                        title = "Command gallery",
-                        description = "Ready-made prompts you can add in one tap.",
-                        icon = Icons.Default.Bolt,
-                        onClick = { onNavigate("library") }
-                    )
-                    RowDivider()
-                    NavRow(
-                        title = "Test lab",
-                        description = "A text field wired to the service, with presets.",
-                        icon = Icons.Default.Science,
-                        onClick = { onNavigate("test") }
-                    )
-                    RowDivider()
-                    NavRow(
-                        title = "Backup & restore",
-                        description = "Export or import your settings and snippets.",
-                        icon = Icons.Default.Code,
-                        onClick = { onNavigate("backup") }
-                    )
-                    RowDivider()
-                    NavRow(
-                        title = "User guide",
-                        description = "Every trigger, utility and shortcut explained.",
-                        icon = Icons.Default.Info,
-                        onClick = { onNavigate("guide") }
-                    )
-                    RowDivider()
-                    NavRow(
-                        title = "Tips & examples",
-                        description = "Features you may not have discovered yet.",
-                        icon = Icons.Default.Lightbulb,
-                        onClick = { onNavigate("did_you_know") }
-                    )
-                }
+                ExploreGrid(onNavigate = onNavigate)
             }
 
             item {
@@ -393,6 +369,8 @@ fun HomeScreen(
 
 /**
  * The one prominent object on the screen: what is running, on what, and the switch that controls it.
+ * A lime wash fades into the card surface behind it all - accentSoft is theme-aware, so the same
+ * gradient reads as a highlight in light mode and a glow on AMOLED.
  */
 @Composable
 private fun AssistantPanel(
@@ -405,87 +383,121 @@ private fun AssistantPanel(
     onOpenProvider: () -> Unit,
     onServiceHelp: () -> Unit
 ) {
-    AppCard(contentPadding = PaddingValues(Spacing.lg)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            AppMark(size = 34.dp)
-            Spacer(Modifier.width(Spacing.md))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (enabled) "Assistant is on" else "Assistant is off",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .background(
+                Brush.verticalGradient(
+                    listOf(MaterialTheme.extra.accentSoft, MaterialTheme.colorScheme.surface)
                 )
-                Spacer(Modifier.height(Spacing.xxs))
-                StatusPill(
-                    text = when {
-                        !hasPermission -> "Needs accessibility"
-                        !enabled -> "Paused"
-                        !providerConfigured -> "No provider set"
-                        else -> "Ready"
-                    },
-                    tone = when {
-                        !hasPermission -> StatusTone.Warning
-                        !enabled -> StatusTone.Idle
-                        !providerConfigured -> StatusTone.Warning
-                        else -> StatusTone.Active
-                    }
+            )
+            .border(Sizes.hairline, MaterialTheme.extra.hairline, MaterialTheme.shapes.large)
+    ) {
+        Column(modifier = Modifier.padding(Spacing.lg)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppMark(size = 40.dp)
+                Spacer(Modifier.width(Spacing.md))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (enabled) "Assistant is on" else "Assistant is off",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(Spacing.xs))
+                    StatusPill(
+                        text = when {
+                            !hasPermission -> "Needs accessibility"
+                            !enabled -> "Paused"
+                            !providerConfigured -> "No provider set"
+                            else -> "Ready"
+                        },
+                        tone = when {
+                            !hasPermission -> StatusTone.Warning
+                            !enabled -> StatusTone.Idle
+                            !providerConfigured -> StatusTone.Warning
+                            else -> StatusTone.Active
+                        }
+                    )
+                }
+                Switch(
+                    checked = enabled,
+                    onCheckedChange = onToggle,
+                    modifier = Modifier.graphicsLayer(scaleX = 1.2f, scaleY = 1.2f),
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                        checkedTrackColor = MaterialTheme.colorScheme.primary,
+                        checkedBorderColor = MaterialTheme.colorScheme.primary,
+                        uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        uncheckedBorderColor = MaterialTheme.colorScheme.outline
+                    )
                 )
             }
-            Switch(
-                checked = enabled,
-                onCheckedChange = onToggle,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    uncheckedBorderColor = MaterialTheme.colorScheme.outline
-                )
-            )
-        }
 
-        Spacer(Modifier.height(Spacing.lg))
-        RowDivider(insetStart = false)
-        Spacer(Modifier.height(Spacing.md))
+            Spacer(Modifier.height(Spacing.lg))
 
-        CardFact(
-            label = "Provider",
-            value = if (providerConfigured) provider else "$provider · not configured"
-        )
-        Spacer(Modifier.height(Spacing.xs))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "Model",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.weight(1f))
-            if (model.isBlank()) {
-                Text(
-                    text = "No model selected",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            AppCard(tone = CardTone.Muted, contentPadding = PaddingValues(Spacing.md)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Provider",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = if (providerConfigured) provider else "$provider · not configured",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.height(Spacing.sm))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Model",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.weight(1f))
+                    if (model.isBlank()) {
+                        Text(
+                            text = "No model selected",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        MonoChip(text = model, tone = CardTone.Muted)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(Spacing.md))
+            if (!providerConfigured) {
+                PrimaryButton(
+                    text = "Set up provider",
+                    onClick = onOpenProvider,
+                    modifier = Modifier.fillMaxWidth()
                 )
             } else {
-                MonoChip(text = model, tone = CardTone.Muted)
-            }
-        }
-
-        Spacer(Modifier.height(Spacing.md))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-        ) {
-            GhostButton(text = if (providerConfigured) "Change provider" else "Set up provider", onClick = onOpenProvider)
-            if (enabled && hasPermission) {
-                GhostButton(text = "Service help", onClick = onServiceHelp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                ) {
+                    GhostButton(text = "Change provider", onClick = onOpenProvider)
+                    if (enabled && hasPermission) {
+                        GhostButton(text = "Service help", onClick = onServiceHelp)
+                    }
+                }
             }
         }
     }
 }
 
-/** One shortcut: the trigger in monospace, then what it does. */
+/** One shortcut: the trigger in a fixed-width chip column, then what it does. */
 @Composable
 private fun TriggerSummary(
     trigger: String,
@@ -496,20 +508,132 @@ private fun TriggerSummary(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }
-            .padding(horizontal = Spacing.rowStart, vertical = Spacing.md),
+            .padding(horizontal = Spacing.rowStart, vertical = Spacing.rowVertical),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        MonoChip(text = trigger, tone = CardTone.Accent)
+        Box(modifier = Modifier.width(104.dp)) {
+            MonoChip(text = trigger, tone = CardTone.Accent)
+        }
         Spacer(Modifier.width(Spacing.md))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = prompt,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+        Text(
+            text = prompt,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** One destination in the Explore grid. */
+private data class ExploreTile(
+    val title: String,
+    val description: String,
+    val icon: ImageVector,
+    val route: String
+)
+
+private val EXPLORE_TILES = listOf(
+    ExploreTile(
+        title = "Command gallery",
+        description = "Ready-made prompts you can add in one tap.",
+        icon = Icons.Default.Bolt,
+        route = "library"
+    ),
+    ExploreTile(
+        title = "Test lab",
+        description = "A text field wired to the service, with presets.",
+        icon = Icons.Default.Science,
+        route = "test"
+    ),
+    ExploreTile(
+        title = "Appearance",
+        description = "Themes, colours and how the app looks.",
+        icon = Icons.Default.Palette,
+        route = "settings/appearance"
+    ),
+    ExploreTile(
+        title = "Backup",
+        description = "Export or import your settings and snippets.",
+        icon = Icons.Default.Code,
+        route = "backup"
+    ),
+    ExploreTile(
+        title = "User guide",
+        description = "Every trigger, utility and shortcut explained.",
+        icon = Icons.Default.Info,
+        route = "guide"
+    ),
+    ExploreTile(
+        title = "Tips",
+        description = "Features you may not have discovered yet.",
+        icon = Icons.Default.Lightbulb,
+        route = "did_you_know"
+    )
+)
+
+/** The old Tools list, as a two-column grid of tiles. */
+@Composable
+private fun ExploreGrid(onNavigate: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        EXPLORE_TILES.chunked(2).forEach { rowTiles ->
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+            ) {
+                rowTiles.forEach { tile ->
+                    ExploreTileCard(
+                        tile = tile,
+                        onClick = { onNavigate(tile.route) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExploreTileCard(
+    tile: ExploreTile,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    AppCard(
+        modifier = modifier,
+        onClick = onClick,
+        contentPadding = PaddingValues(Spacing.md)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(MaterialTheme.shapes.small)
+                .background(MaterialTheme.extra.accentSoft),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = tile.icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(Sizes.icon)
             )
         }
+        Spacer(Modifier.height(Spacing.sm))
+        Text(
+            text = tile.title,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(Spacing.xxs))
+        Text(
+            text = tile.description,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

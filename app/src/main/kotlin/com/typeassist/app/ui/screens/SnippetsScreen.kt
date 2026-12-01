@@ -1,7 +1,6 @@
 package com.typeassist.app.ui.screens
 
 import android.widget.Toast
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,9 +11,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -22,10 +24,10 @@ import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Sort
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,11 +38,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.Snippet
 import com.typeassist.app.ui.MonoFamily
+import com.typeassist.app.ui.Sizes
 import com.typeassist.app.ui.Spacing
+import com.typeassist.app.ui.components.AppCard
 import com.typeassist.app.ui.components.AppScaffold
 import com.typeassist.app.ui.components.AppSearchField
 import com.typeassist.app.ui.components.AppSheet
@@ -50,12 +55,10 @@ import com.typeassist.app.ui.components.CardTone
 import com.typeassist.app.ui.components.ConfirmDialog
 import com.typeassist.app.ui.components.EmptyState
 import com.typeassist.app.ui.components.GhostButton
-import com.typeassist.app.ui.components.GroupCard
 import com.typeassist.app.ui.components.MonoChip
 import com.typeassist.app.ui.components.NoticeCard
 import com.typeassist.app.ui.components.NoticeTone
 import com.typeassist.app.ui.components.PrimaryButton
-import com.typeassist.app.ui.components.RowDivider
 import com.typeassist.app.ui.components.ScreenIntro
 import com.typeassist.app.ui.components.SectionHeader
 import com.typeassist.app.ui.components.SheetActions
@@ -119,14 +122,22 @@ fun SnippetsScreen(
             )
         },
         floatingAction = {
-            ExtendedFloatingActionButton(
-                onClick = { openEditor("", emptyList()) },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = MaterialTheme.shapes.medium,
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("New snippet", style = MaterialTheme.typography.labelLarge) }
-            )
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary,
+                shadowElevation = 2.dp
+            ) {
+                IconButton(
+                    onClick = { openEditor("", emptyList()) },
+                    modifier = Modifier.size(56.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Add snippet",
+                        tint = MaterialTheme.colorScheme.onPrimary
+                    )
+                }
+            }
         }
     ) { padding ->
         LazyColumn(
@@ -183,23 +194,20 @@ fun SnippetsScreen(
                             "Save text you reuse and expand it with a short trigger."
                         } else {
                             "Try another word, or clear the search."
-                        }
+                        },
+                        actionLabel = if (searchQuery.isBlank()) "New snippet" else null,
+                        onAction = if (searchQuery.isBlank()) {
+                            { openEditor("", emptyList()) }
+                        } else null
                     )
                 }
             } else {
-                item {
-                    GroupCard {
-                        visible.forEachIndexed { index, snippet ->
-                            SnippetRow(
-                                snippet = snippet,
-                                onEdit = {
-                                    openEditor(snippet.trigger, snippet.contents)
-                                },
-                                onDelete = { pendingDelete = snippet }
-                            )
-                            if (index != visible.lastIndex) RowDivider()
-                        }
-                    }
+                items(visible) { snippet ->
+                    SnippetCard(
+                        snippet = snippet,
+                        onEdit = { openEditor(snippet.trigger, snippet.contents) },
+                        onDelete = { pendingDelete = snippet }
+                    )
                 }
             }
         }
@@ -309,51 +317,51 @@ fun SnippetsScreen(
     }
 }
 
+/** One snippet as its own card: the trigger, its variation count and a one-line preview. */
 @Composable
-private fun SnippetRow(
+private fun SnippetCard(
     snippet: Snippet,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = Spacing.rowStart, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .clickable { onEdit() }
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = snippet.trigger,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontFamily = MonoFamily,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                if (snippet.contents.size > 1) {
-                    Spacer(Modifier.width(Spacing.sm))
-                    MonoChip(text = "${snippet.contents.size} variations", tone = CardTone.Muted)
-                }
-            }
-            val preview = snippet.contents.firstOrNull().orEmpty()
-            if (preview.isNotBlank()) {
-                Spacer(Modifier.height(Spacing.xxs))
-                Text(
-                    text = preview,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
+    AppCard(tone = CardTone.Surface, onClick = onEdit) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = snippet.trigger,
+                style = MaterialTheme.typography.titleSmall,
+                fontFamily = MonoFamily,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.width(Spacing.sm))
+            MonoChip(
+                text = if (snippet.contents.size == 1) "1 variation"
+                else "${snippet.contents.size} variations",
+                tone = CardTone.Muted
+            )
+            IconButton(
+                onClick = onDelete,
+                modifier = Modifier.size(Sizes.touchTarget)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = "Delete snippet",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(Sizes.icon)
                 )
             }
         }
-        IconButton(onClick = onDelete) {
-            Icon(
-                imageVector = Icons.Default.Delete,
-                contentDescription = "Delete snippet",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+        val preview = snippet.contents.firstOrNull().orEmpty()
+        if (preview.isNotBlank()) {
+            Spacer(Modifier.height(Spacing.xxs))
+            Text(
+                text = preview,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

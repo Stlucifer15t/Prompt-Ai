@@ -24,8 +24,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,7 +76,7 @@ fun HistoryScreen(
         mutableStateOf(HistoryManager.getHistory())
     }
     var showClearDialog by remember { mutableStateOf(false) }
-    var tab by remember { mutableStateOf(0) }
+    var tab by rememberSaveable(key = "history_tab") { mutableIntStateOf(0) }
 
     AppScaffold(
         topBar = {

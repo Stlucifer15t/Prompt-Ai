@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +20,11 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,10 +33,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.typeassist.app.ui.Sizes
 import com.typeassist.app.ui.Spacing
+import com.typeassist.app.ui.components.AppCard
 import com.typeassist.app.ui.components.AppMark
+import com.typeassist.app.ui.components.CardTone
 import com.typeassist.app.ui.components.AppScaffold
 import com.typeassist.app.ui.components.PrimaryButton
 import com.typeassist.app.ui.components.TriggerDemo
@@ -109,31 +120,29 @@ private fun WelcomeIntroPage(onNext: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = Spacing.screen)
     ) {
-        Spacer(Modifier.height(Spacing.xxxl))
+        Spacer(Modifier.height(Spacing.xxl))
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            AppMark(size = 40.dp)
-            Spacer(Modifier.size(Spacing.md))
-            Column {
-                Text(
-                    text = "Prompt AI",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = "AI that works inside your text fields",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+        // Hero: the app mark, floating on a soft lime disc.
+        Box(
+            modifier = Modifier
+                .size(120.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.extra.accentSoft)
+                .align(Alignment.CenterHorizontally),
+            contentAlignment = Alignment.Center
+        ) {
+            AppMark(size = 72.dp)
         }
 
         Spacer(Modifier.height(Spacing.xxl))
 
         Text(
             text = "Write anywhere. Finish with a trigger.",
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(Spacing.sm))
         Text(
@@ -141,7 +150,9 @@ private fun WelcomeIntroPage(onNext: () -> Unit) {
                 "text is fixed, translated or rewritten before you send it - without switching apps " +
                 "or copying anything.",
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
         )
 
         Spacer(Modifier.height(Spacing.xl))
@@ -150,12 +161,23 @@ private fun WelcomeIntroPage(onNext: () -> Unit) {
 
         Spacer(Modifier.height(Spacing.xl))
 
-        Text(
-            text = "It only reads the field that has focus, only when you use a trigger, and " +
-                "nothing is stored unless history is on. Everything is configurable later.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Start
+        WelcomeStep(
+            icon = Icons.Default.Bolt,
+            title = "Type a trigger",
+            description = "Add a trigger at the end of what you are writing."
+        )
+        Spacer(Modifier.height(Spacing.sm))
+        WelcomeStep(
+            icon = Icons.Default.AutoFixHigh,
+            title = "The text is finished",
+            description = "Fixed, translated or rewritten before you send it."
+        )
+        Spacer(Modifier.height(Spacing.sm))
+        WelcomeStep(
+            icon = Icons.Default.Lock,
+            title = "Private by design",
+            description = "It only reads the field that has focus, only when you use a trigger, " +
+                "and nothing is stored unless history is on."
         )
 
         Spacer(Modifier.height(Spacing.xxl))
@@ -167,5 +189,46 @@ private fun WelcomeIntroPage(onNext: () -> Unit) {
         )
 
         Spacer(Modifier.height(Spacing.xl))
+    }
+}
+
+/** One step of the pitch: an icon tile, a title and a single line of explanation. */
+@Composable
+private fun WelcomeStep(
+    icon: ImageVector,
+    title: String,
+    description: String
+) {
+    AppCard(tone = CardTone.Muted, contentPadding = PaddingValues(Spacing.md)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(MaterialTheme.extra.accentSoft),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(Sizes.icon)
+                )
+            }
+            Spacer(Modifier.size(Spacing.md))
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(Spacing.xxs))
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }

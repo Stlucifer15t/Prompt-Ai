@@ -3,20 +3,26 @@ package com.typeassist.app.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,31 +31,34 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.InlineCommand
 import com.typeassist.app.data.Trigger
 import com.typeassist.app.ui.MonoFamily
+import com.typeassist.app.ui.Sizes
 import com.typeassist.app.ui.Spacing
+import com.typeassist.app.ui.components.AppCard
 import com.typeassist.app.ui.components.AppScaffold
 import com.typeassist.app.ui.components.AppSearchField
 import com.typeassist.app.ui.components.AppSheet
 import com.typeassist.app.ui.components.AppTextField
 import com.typeassist.app.ui.components.AppTopBar
+import com.typeassist.app.ui.components.CardTone
 import com.typeassist.app.ui.components.ConfirmDialog
 import com.typeassist.app.ui.components.EmptyState
 import com.typeassist.app.ui.components.GhostButton
-import com.typeassist.app.ui.components.GroupCard
+import com.typeassist.app.ui.components.MonoChip
 import com.typeassist.app.ui.components.NoticeCard
 import com.typeassist.app.ui.components.NoticeTone
 import com.typeassist.app.ui.components.PrimaryButton
-import com.typeassist.app.ui.components.RowDivider
 import com.typeassist.app.ui.components.SectionHeader
 import com.typeassist.app.ui.components.SegmentedTabs
 import com.typeassist.app.ui.components.SheetActions
 import com.typeassist.app.ui.components.SheetHeader
-import com.typeassist.app.ui.components.TriggerRow
 
 /**
  * ============================== COMMANDS ==============================
@@ -117,26 +126,35 @@ fun CommandsScreen(
             AppTopBar(
                 title = "Commands",
                 onBack = onBack,
+                large = true,
                 actions = {
                     GhostButton(text = "Gallery", onClick = onNavigateLibrary)
                 }
             )
         },
         floatingAction = {
-            ExtendedFloatingActionButton(
-                onClick = {
-                    openEditor(
-                        pattern = if (inlineMode) "(.ta:%)" else "@",
-                        prompt = "",
-                        original = null
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary,
+                shadowElevation = 2.dp
+            ) {
+                IconButton(
+                    onClick = {
+                        openEditor(
+                            pattern = if (inlineMode) "(.ta:%)" else "@",
+                            prompt = "",
+                            original = null
+                        )
+                    },
+                    modifier = Modifier.size(56.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Add command",
+                        tint = MaterialTheme.colorScheme.onPrimary
                     )
-                },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = MaterialTheme.shapes.medium,
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("New command", style = MaterialTheme.typography.labelLarge) }
-            )
+                }
+            }
         }
     ) { padding ->
         LazyColumn(
@@ -207,36 +225,25 @@ fun CommandsScreen(
                         onAction = if (query.isBlank()) onNavigateLibrary else null
                     )
                 }
+            } else if (inlineMode) {
+                items(visibleInline) { command ->
+                    CommandCard(
+                        pattern = command.pattern,
+                        prompt = command.prompt,
+                        inline = true,
+                        onClick = { openEditor(command.pattern, command.prompt, command.pattern) },
+                        onDelete = { pendingDeleteInline = command }
+                    )
+                }
             } else {
-                item {
-                    GroupCard {
-                        if (inlineMode) {
-                            visibleInline.forEachIndexed { index, command ->
-                                TriggerRow(
-                                    trigger = command.pattern,
-                                    detail = command.prompt,
-                                    inline = true,
-                                    onClick = {
-                                        openEditor(command.pattern, command.prompt, command.pattern)
-                                    },
-                                    onDelete = { pendingDeleteInline = command }
-                                )
-                                if (index != visibleInline.lastIndex) RowDivider()
-                            }
-                        } else {
-                            visibleTriggers.forEachIndexed { index, trigger ->
-                                TriggerRow(
-                                    trigger = trigger.pattern,
-                                    detail = trigger.prompt,
-                                    onClick = {
-                                        openEditor(trigger.pattern, trigger.prompt, trigger.pattern)
-                                    },
-                                    onDelete = { pendingDelete = trigger }
-                                )
-                                if (index != visibleTriggers.lastIndex) RowDivider()
-                            }
-                        }
-                    }
+                items(visibleTriggers) { trigger ->
+                    CommandCard(
+                        pattern = trigger.pattern,
+                        prompt = trigger.prompt,
+                        inline = false,
+                        onClick = { openEditor(trigger.pattern, trigger.prompt, trigger.pattern) },
+                        onDelete = { pendingDelete = trigger }
+                    )
                 }
             }
         }
@@ -313,6 +320,62 @@ fun CommandsScreen(
             },
             onDismiss = { pendingDeleteInline = null }
         )
+    }
+}
+
+/** One command as its own card: the trigger as a chip, the prompt as a muted preview line. */
+@Composable
+private fun CommandCard(
+    pattern: String,
+    prompt: String,
+    inline: Boolean,
+    onClick: () -> Unit,
+    onDelete: () -> Unit
+) {
+    AppCard(tone = CardTone.Surface, onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            MonoChip(
+                text = pattern,
+                tone = CardTone.Accent,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            if (inline) {
+                Spacer(Modifier.width(Spacing.sm))
+                Surface(
+                    shape = MaterialTheme.shapes.extraSmall,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Text(
+                        text = "Inline",
+                        modifier = Modifier.padding(horizontal = Spacing.xs, vertical = Spacing.xxs),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(Modifier.width(Spacing.sm))
+            IconButton(
+                onClick = onDelete,
+                modifier = Modifier.size(Sizes.touchTarget)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = "Delete",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(Sizes.icon)
+                )
+            }
+        }
+        if (prompt.isNotBlank()) {
+            Spacer(Modifier.height(Spacing.xs))
+            Text(
+                text = prompt,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 

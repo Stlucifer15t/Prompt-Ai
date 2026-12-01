@@ -45,22 +45,25 @@ import com.typeassist.app.ui.extra
  * grouping intentional.
  */
 
-/** Optional leading glyph: a small tinted tile, or nothing at all when the title is self-evident. */
+/**
+ * Optional leading glyph: every row and tile icon sits in a 36dp rounded tile with a soft accent
+ * background and a primary-coloured icon, or nothing at all when the title is self-evident.
+ */
 @Composable
 private fun RowLeading(icon: ImageVector?, tint: androidx.compose.ui.graphics.Color?) {
     if (icon == null) return
     Box(
         modifier = Modifier
-            .size(32.dp)
+            .size(36.dp)
             .clip(MaterialTheme.shapes.small)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            .background(MaterialTheme.extra.accentSoft),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = tint ?: MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(Sizes.iconSm)
+            tint = tint ?: MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(18.dp)
         )
     }
     Spacer(Modifier.width(Spacing.md))

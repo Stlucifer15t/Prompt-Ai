@@ -1,11 +1,13 @@
 package com.typeassist.app.ui
 
 import android.content.Context
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -31,6 +33,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,8 +43,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -126,25 +131,23 @@ private fun cleanConfig(config: AppConfig): AppConfig {
 }
 
 /**
- * The app's only bottom bar. Flat, hairline-topped, and the selected item is marked with a soft
- * lime capsule behind its icon - no ripple-heavy Material navigation bar, no raised surface.
+ * The app's only bottom bar: a raised sheet with rounded top corners that floats above the canvas.
+ * The selected tab gets a lime pill behind its icon and a SemiBold label; every colour change is
+ * animated so switching tabs reads as one continuous surface, not a repaint.
  */
 @Composable
 private fun AppBottomBar(
     currentRoute: String,
     onSelect: (String) -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(Sizes.hairline, hairlineColor()),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(hairlineColor())
-        )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -158,42 +161,59 @@ private fun AppBottomBar(
             ) {
                 TAB_DESTINATIONS.forEach { destination ->
                     val selected = destination.route == currentRoute
-                    val tint = if (selected) MaterialTheme.extra.onAccentSoft
-                    else MaterialTheme.colorScheme.onSurfaceVariant
+                    val iconTint by animateColorAsState(
+                        targetValue = if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        animationSpec = tween(180),
+                        label = "tabIcon"
+                    )
+                    val labelTint by animateColorAsState(
+                        targetValue = if (selected) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        animationSpec = tween(180),
+                        label = "tabLabel"
+                    )
+                    val pillTint by animateColorAsState(
+                        targetValue = if (selected) MaterialTheme.extra.accentSoft
+                        else Color.Transparent,
+                        animationSpec = tween(180),
+                        label = "tabPill"
+                    )
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(MaterialTheme.shapes.medium)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
                             ) { onSelect(destination.route) }
-                            .padding(vertical = 6.dp),
+                            .padding(vertical = Spacing.xs),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(
                                 modifier = Modifier
-                                    .size(width = 44.dp, height = 26.dp)
-                                    .clip(RoundedCornerShape(13.dp))
-                                    .background(
-                                        if (selected) MaterialTheme.extra.accentSoft
-                                        else MaterialTheme.colorScheme.background
-                                    ),
+                                    .size(width = 48.dp, height = 30.dp)
+                                    .clip(RoundedCornerShape(15.dp))
+                                    .background(pillTint),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = destination.icon,
                                     contentDescription = destination.label,
-                                    tint = if (selected) MaterialTheme.colorScheme.primary else tint,
-                                    modifier = Modifier.size(19.dp)
+                                    tint = iconTint,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                             Spacer(Modifier.height(3.dp))
                             Text(
                                 text = destination.label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (selected) MaterialTheme.colorScheme.onSurface else tint
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (selected) FontWeight.SemiBold
+                                    else FontWeight.Medium
+                                ),
+                                color = labelTint,
+                                maxLines = 1
                             )
                         }
                     }
