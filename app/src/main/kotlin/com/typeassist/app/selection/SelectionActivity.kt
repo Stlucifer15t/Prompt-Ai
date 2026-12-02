@@ -173,6 +173,7 @@ private fun SelectionDialog(
     onClose: () -> Unit,
     onReplaceSelection: (String) -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var runningAction by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -202,7 +203,8 @@ private fun SelectionDialog(
                 config = config,
                 image = null
             ) { outcome ->
-                runOnUiThread {
+                // The provider answers on a background thread; the UI is touched on the main one.
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
                     runningAction = null
                     outcome.fold(
                         onSuccess = { text ->
@@ -329,7 +331,7 @@ private fun SelectionDialog(
                             SmallButton(
                                 text = "Copy",
                                 onClick = {
-                                    val clipboard = getSystemService(
+                                    val clipboard = context.getSystemService(
                                         android.content.Context.CLIPBOARD_SERVICE
                                     ) as android.content.ClipboardManager
                                     clipboard.setPrimaryClip(
