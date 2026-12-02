@@ -37,6 +37,21 @@
             </intent-filter>
         </activity>
 
+        <!-- The "Prompt AI" entry in the system text-selection menu. One entry on purpose:
+             launchers truncate long PROCESS_TEXT menus, so every action lives in the dialog. -->
+        <activity
+            android:name=".selection.SelectionActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="Prompt AI"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name="com.typeassist.app.service.MyAccessibilityService"
             android:exported="true"

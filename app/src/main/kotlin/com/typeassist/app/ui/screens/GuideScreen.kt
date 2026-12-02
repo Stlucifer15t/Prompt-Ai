@@ -107,6 +107,24 @@ fun GuideScreen(
             // ---- 1. Standard commands -----------------------------------------------------------
             item {
                 GuideSection(
+                    title = "Selection menu",
+                    description = "Works in any app, without typing a trigger.",
+                    icon = Icons.Default.TextFields
+                ) {
+                    GuideItem(
+                        "Select text → Prompt AI",
+                        "Selection actions",
+                        "Select text anywhere and tap \"Prompt AI\" in the menu that appears. Fix " +
+                            "grammar, improve the writing, summarise, or change the tone - the " +
+                            "answer can replace the selection or be copied."
+                    )
+                    GuideNote("The on-device model is not available in the selection menu; use a cloud provider there, or type a trigger in the field as usual.")
+                }
+            }
+
+            // ---- 2. Standard commands -----------------------------------------------------------
+            item {
+                GuideSection(
                     title = "Commands at the end of your text",
                     description = if (config.triggers.isEmpty()) {
                         "No commands are set up yet."
@@ -170,6 +188,9 @@ fun GuideScreen(
                     GuideItem(".now", "Time", "Inserts the current time.")
                     GuideItem(".date", "Date", "Inserts today's date.")
                     GuideItem(".pass", "Password", "Generates a strong random password.")
+                    GuideItem(".sentence", "Sentence case", "Rewrites the text before the trigger in sentence case.")
+                    GuideItem(".punct", "Punctuate", "Capitalises sentences and adds missing periods.")
+                    GuideItem(".space", "Clean spacing", "Collapses double spaces and trims the lines.")
                     GuideNote("These patterns are fixed; they do not need a provider and never leave the device.")
                 }
             }
@@ -191,6 +212,12 @@ fun GuideScreen(
                         config.saveSnippetPattern,
                         "Save while typing",
                         "Captures the text as a new snippet without leaving the app you are in."
+                    )
+                    GuideItem(
+                        "{{clipboard}}",
+                        "Variables",
+                        "Snippets can hold {{clipboard}}, {{date}}, {{time}} and {{app}} - filled in " +
+                            "when the snippet is inserted. Unknown variables are left as written."
                     )
                     GuideNote("Each snippet can hold several variations; the app asks which one to use when there is more than one.")
                 }

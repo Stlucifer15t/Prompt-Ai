@@ -46,6 +46,70 @@ object UtilityBelt {
     fun countSummary(text: String): String =
         "${countWords(text)} words · ${text.trim().length} characters"
 
+    /**
+     * Sentence case: the first letter of the text and of every sentence after `.`, `!` or `?`
+     * becomes a capital; everything else is lowered. Existing acronyms are not preserved - this is
+     * a normaliser, like [titleCase].
+     */
+    fun sentenceCase(text: String): String {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return text
+        val lowered = trimmed.lowercase(Locale.getDefault())
+        val builder = StringBuilder(lowered)
+        var capitalise = true
+        for (i in builder.indices) {
+            val ch = builder[i]
+            if (capitalise && ch.isLetter()) {
+                builder[i] = ch.uppercaseChar()
+                capitalise = false
+            } else if (ch == '.' || ch == '!' || ch == '?') {
+                capitalise = true
+            }
+        }
+        return builder.toString()
+    }
+
+    /**
+     * Auto-punctuation: capitalises the first letter of every sentence and makes sure each one
+     * ends with a period. Leaves existing `.`, `!` and `?` alone, so it never double-punctuates.
+     */
+    fun autoPunctuate(text: String): String {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return text
+        val builder = StringBuilder()
+        var newSentence = true
+        for (ch in trimmed) {
+            if (newSentence && ch.isLetter()) {
+                builder.append(ch.uppercaseChar())
+                newSentence = false
+            } else {
+                builder.append(ch)
+                if (ch == '.' || ch == '!' || ch == '?') newSentence = true
+            }
+        }
+        var result = builder.toString()
+        // A sentence that already ends with ! or ? keeps it; anything else gets a period.
+        val last = result.last()
+        if (!last.isWhitespace() && last != '.' && last != '!' && last != '?' &&
+            last != ':' && last != ';' && last != '"' && last != '\''
+        ) {
+            result += "."
+        }
+        return result
+    }
+
+    /**
+     * Clean spacing: collapses runs of spaces and tabs to one space, removes space before
+     * punctuation, and drops empty lines at the edges. Line breaks are preserved.
+     */
+    fun cleanSpacing(text: String): String =
+        text
+            .replace(Regex("[ \\t]+"), " ")
+            .replace(Regex(" +([,.!?;:])"), "$1")
+            .lines()
+            .joinToString("\n") { it.trim() }
+            .trim()
+
     private val WHITESPACE = Regex("\\s+")
 
     fun evaluateMath(expression: String): String {
