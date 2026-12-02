@@ -260,9 +260,34 @@ object ThemePalettes {
     }
 
     /** Overlay colours for a resolved mode. Anything that is not Dark or AMOLED is drawn as Light. */
-    fun overlayColors(resolvedMode: String): OverlayColors = when (resolvedMode) {
-        AppThemeMode.DARK -> OVERLAY_DARK
-        AppThemeMode.AMOLED -> OVERLAY_AMOLED
-        else -> OVERLAY_LIGHT
+    fun overlayColors(resolvedMode: String, accentPreset: String = "lime"): OverlayColors {
+        val ramp = AccentPresets.forId(accentPreset).ramp
+        val base = when (resolvedMode) {
+            AppThemeMode.DARK -> OVERLAY_DARK
+            AppThemeMode.AMOLED -> OVERLAY_AMOLED
+            else -> OVERLAY_LIGHT
+        }
+        // The accent-carrying fields follow the chosen preset; the semantic colours
+        // (accept/reject/dividers) stay the same for every preset.
+        return if (accentPreset == "lime") {
+            base
+        } else if (resolvedMode == AppThemeMode.LIGHT) {
+            base.copy(
+                cardStroke = ramp.c700,
+                titleText = ramp.c800,
+                chipStroke = withAlpha(ramp.c700, 0x3D),
+                accent = ramp.c700
+            )
+        } else {
+            base.copy(
+                cardStroke = ramp.c700,
+                titleText = ramp.c300,
+                chipStroke = withAlpha(ramp.c300, 0x59),
+                accent = ramp.c300
+            )
+        }
     }
+
+    private fun withAlpha(color: Int, alpha: Int): Int =
+        (color and 0x00FFFFFF) or (alpha shl 24)
 }

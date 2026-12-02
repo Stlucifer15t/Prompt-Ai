@@ -64,6 +64,7 @@ import com.typeassist.app.data.createDefaultConfig
 import com.typeassist.app.data.mergeDuplicateProfiles
 import com.typeassist.app.data.model.GitHubRelease
 import com.typeassist.app.ui.components.hairlineColor
+import com.typeassist.app.ui.VisualStyles
 import com.typeassist.app.ui.screens.AppearanceSettingsScreen
 import com.typeassist.app.ui.screens.BackupScreen
 import com.typeassist.app.ui.screens.BehaviourSettingsScreen
@@ -138,11 +139,12 @@ private fun cleanConfig(config: AppConfig): AppConfig {
 @Composable
 private fun AppBottomBar(
     currentRoute: String,
+    heroRadius: androidx.compose.ui.unit.Dp,
     onSelect: (String) -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = heroRadius, topEnd = heroRadius),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(Sizes.hairline, hairlineColor()),
         tonalElevation = 0.dp,
@@ -228,7 +230,11 @@ fun TypeAssistApp(
     client: OkHttpClient,
     updateInfo: GitHubRelease?,
     themeMode: String,
-    onThemeModeChange: (String) -> Unit
+    onThemeModeChange: (String) -> Unit,
+    visualStyle: String = "default",
+    onVisualStyleChange: (String) -> Unit = {},
+    accentPreset: String = "lime",
+    onAccentPresetChange: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val gson = GsonBuilder().setPrettyPrinting().create()
@@ -327,7 +333,10 @@ fun TypeAssistApp(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (showBottomBar) {
-                AppBottomBar(currentRoute = currentRoute ?: "home") { navigateToTab(it) }
+                AppBottomBar(
+                    currentRoute = currentRoute ?: "home",
+                    heroRadius = VisualStyles.forId(visualStyle).hero.dp
+                ) { navigateToTab(it) }
             }
         }
     ) { contentPadding ->
@@ -420,7 +429,12 @@ fun TypeAssistApp(
                     config = config,
                     onSave = { saveConfig(it) },
                     onNavigate = { navController.navigate(it) },
-                    themeMode = themeMode
+                    themeMode = themeMode,
+                    onThemeModeChange = onThemeModeChange,
+                    visualStyle = visualStyle,
+                    onVisualStyleChange = onVisualStyleChange,
+                    accentPreset = accentPreset,
+                    onAccentPresetChange = onAccentPresetChange
                 )
             }
 

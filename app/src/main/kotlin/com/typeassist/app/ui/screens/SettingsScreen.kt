@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -70,9 +71,18 @@ import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.GenerationSettings
 import com.typeassist.app.data.ReplyStyle
 import com.typeassist.app.ui.AppThemeMode
+import com.typeassist.app.ui.AccentPreset
+import com.typeassist.app.ui.AccentPresets
 import com.typeassist.app.ui.Sizes
 import com.typeassist.app.ui.Spacing
 import com.typeassist.app.ui.ThemePalettes
+import com.typeassist.app.ui.VisualStyles
+import com.typeassist.app.data.LoadingIndicatorStyle
+import com.typeassist.app.ui.components.AppSheet
+import com.typeassist.app.ui.components.ChoiceRow
+import com.typeassist.app.ui.components.LOADING_STYLES
+import com.typeassist.app.ui.components.LoadingStylePreview
+import com.typeassist.app.ui.components.SheetHeader
 import com.typeassist.app.ui.extra
 import com.typeassist.app.ui.components.AppCard
 import com.typeassist.app.ui.components.AppScaffold
@@ -291,7 +301,12 @@ fun SettingsScreen(
     config: AppConfig,
     onSave: (AppConfig) -> Unit,
     onNavigate: (String) -> Unit,
-    themeMode: String
+    themeMode: String,
+    onThemeModeChange: (String) -> Unit = {},
+    visualStyle: String = "default",
+    onVisualStyleChange: (String) -> Unit = {},
+    accentPreset: String = "lime",
+    onAccentPresetChange: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -366,7 +381,17 @@ fun SettingsScreen(
                     when (page) {
                         0 -> AssistantTabPage(config, providerLabel, onNavigate)
                         1 -> BehaviourTabPage(config, onNavigate)
-                        2 -> AppearanceTabPage(themeMode, onNavigate)
+                        2 -> AppearanceTabPage(
+                            config = config,
+                            themeMode = themeMode,
+                            onThemeModeChange = onThemeModeChange,
+                            visualStyle = visualStyle,
+                            onVisualStyleChange = onVisualStyleChange,
+                            accentPreset = accentPreset,
+                            onAccentPresetChange = onAccentPresetChange,
+                            onSave = onSave,
+                            onNavigate = onNavigate
+                        )
                         3 -> ReliabilityTabPage(accessibilityOn, onNavigate)
                         4 -> DataTabPage(onNavigate)
                         else -> AboutTabPage(onNavigate)
@@ -537,16 +562,27 @@ private fun BehaviourTabPage(
 
 @Composable
 private fun AppearanceTabPage(
+    config: AppConfig,
     themeMode: String,
+    onThemeModeChange: (String) -> Unit,
+    visualStyle: String,
+    onVisualStyleChange: (String) -> Unit,
+    accentPreset: String,
+    onAccentPresetChange: (String) -> Unit,
+    onSave: (AppConfig) -> Unit,
     onNavigate: (String) -> Unit
 ) {
     val selectedMode = AppThemeMode.sanitize(themeMode)
+    var showLoadingSheet by remember { mutableStateOf(false) }
+    val currentLoadingStyle = LoadingIndicatorStyle.normalizeStyle(
+        LoadingIndicatorStyle.styleIdOf(config.loadingIndicatorStyle)
+    )
     SettingsTabPageList {
         item {
             AppCard {
                 SectionHeader(
                     title = "Theme",
-                    description = "Light, dark or AMOLED black. Tap a look to open Appearance."
+                    description = "Light, dark or AMOLED black. Tap a look to apply it."
                 )
                 Spacer(Modifier.height(Spacing.sm))
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -555,7 +591,40 @@ private fun AppearanceTabPage(
                             swatch = swatch,
                             selected = swatch.mode == selectedMode,
                             modifier = Modifier.weight(1f),
-                            onClick = { onNavigate("settings/appearance") }
+                            onClick = { onThemeModeChange(swatch.mode) }
+                        )
+                    }
+                }
+            }
+        }
+        item {
+            GroupCard(title = "Visual style", description = "How the app is drawn, not what it does.") {
+                VisualStyles.ALL.forEachIndexed { index, style ->
+                    ChoiceRow(
+                        title = style.label,
+                        description = style.description,
+                        selected = style.id == VisualStyles.sanitize(visualStyle),
+                        useRadio = false,
+                        onSelect = { onVisualStyleChange(style.id) }
+                    )
+                    if (index != VisualStyles.ALL.lastIndex) RowDivider()
+                }
+            }
+        }
+        item {
+            AppCard {
+                SectionHeader(
+                    title = "Accent colour",
+                    description = "The hue that buttons, chips and highlights wear."
+                )
+                Spacer(Modifier.height(Spacing.sm))
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    AccentPresets.ALL.forEach { preset ->
+                        AccentSwatchDot(
+                            preset = preset,
+                            selected = preset.id == AccentPresets.sanitize(accentPreset),
+                            modifier = Modifier.weight(1f),
+                            onClick = { onAccentPresetChange(preset.id) }
                         )
                     }
                 }
@@ -567,7 +636,7 @@ private fun AppearanceTabPage(
                     title = "Loading indicator",
                     description = "The small marker shown while a reply streams.",
                     icon = Icons.Default.Refresh,
-                    onClick = { onNavigate("settings/appearance") }
+                    onClick = { showLoadingSheet = true }
                 )
                 RowDivider()
                 NavRow(
@@ -591,6 +660,82 @@ private fun AppearanceTabPage(
                 )
             }
         }
+    }
+
+    if (showLoadingSheet) {
+        AppSheet(onDismissRequest = { showLoadingSheet = false }) {
+            SheetHeader(
+                title = "Loading indicator",
+                description = "The marker shown while a reply streams in.",
+                onClose = { showLoadingSheet = false }
+            )
+            Spacer(Modifier.height(Spacing.md))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(120.dp)
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(Color(0xFF141518)),
+                contentAlignment = Alignment.Center
+            ) {
+                LoadingStylePreview(styleId = currentLoadingStyle, scale = 1f)
+            }
+            Spacer(Modifier.height(Spacing.sm))
+            LOADING_STYLES.forEachIndexed { index, option ->
+                ChoiceRow(
+                    title = option.name,
+                    description = option.description,
+                    selected = currentLoadingStyle == option.id,
+                    useRadio = false,
+                    onSelect = { onSave(config.copy(loadingIndicatorStyle = option.id)) }
+                )
+                if (index != LOADING_STYLES.lastIndex) RowDivider()
+            }
+        }
+    }
+}
+
+/** One accent preset: a colour dot with a check when it is the active accent. */
+@Composable
+private fun AccentSwatchDot(
+    preset: AccentPreset,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(Color(preset.swatch))
+                .border(
+                    width = if (selected) 2.dp else Sizes.hairline,
+                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.extra.hairline,
+                    shape = androidx.compose.foundation.shape.CircleShape
+                )
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = "${preset.label} selected",
+                    tint = if (preset.id == "lime" || preset.id == "sunset") Color(0xFF171E06) else Color.White,
+                    modifier = Modifier.size(Sizes.icon)
+                )
+            }
+        }
+        Spacer(Modifier.height(Spacing.xs))
+        Text(
+            text = preset.label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
     }
 }
 
