@@ -14,11 +14,13 @@ import androidx.compose.runtime.setValue
 import com.google.gson.Gson
 import com.typeassist.app.data.model.GitHubRelease
 import com.typeassist.app.data.repository.UpdateRepository
+import com.typeassist.app.ui.AccentPresets
 import com.typeassist.app.ui.AppTheme
 import com.typeassist.app.ui.AppThemeMode
 import com.typeassist.app.api.HttpClients
 import com.typeassist.app.ui.ThemePalettes
 import com.typeassist.app.ui.TypeAssistApp
+import com.typeassist.app.ui.VisualStyles
 import com.typeassist.app.ui.components.UpdateDialog
 import com.typeassist.app.ui.components.VersionAnnouncementDialog
 import kotlinx.coroutines.launch
@@ -28,6 +30,8 @@ class MainActivity : ComponentActivity() {
     private val client = HttpClients.shared()
     private var updateInfoState by mutableStateOf<GitHubRelease?>(null)
     private var appThemeMode by mutableStateOf(AppThemeMode.SYSTEM)
+    private var appVisualStyle by mutableStateOf(VisualStyles.sanitize(null))
+    private var appAccentPreset by mutableStateOf(AccentPresets.sanitize(null))
     private var showVersionAnnouncement by mutableStateOf(false)
 
     /** The GitHub release for the installed version, fetched for the announcement dialog. */
@@ -43,6 +47,8 @@ class MainActivity : ComponentActivity() {
         appThemeMode = AppThemeMode.sanitize(
             appPreferences.getString("theme_mode", AppThemeMode.SYSTEM)
         )
+        appVisualStyle = VisualStyles.sanitize(appPreferences.getString("visual_style", null))
+        appAccentPreset = AccentPresets.sanitize(appPreferences.getString("accent_preset", null))
         // Paint the starting window in the theme the user actually chose, so launching in Dark or
         // AMOLED never flashes a light background before Compose draws its first frame.
         applyStartingWindowTheme()
@@ -66,12 +72,20 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            AppTheme(themeMode = appThemeMode) {
+            AppTheme(
+                themeMode = appThemeMode,
+                visualStyle = appVisualStyle,
+                accentPreset = appAccentPreset
+            ) {
                 TypeAssistApp(
                     client = client,
                     updateInfo = updateInfoState,
                     themeMode = appThemeMode,
-                    onThemeModeChange = ::saveThemeMode
+                    onThemeModeChange = ::saveThemeMode,
+                    visualStyle = appVisualStyle,
+                    onVisualStyleChange = ::saveVisualStyle,
+                    accentPreset = appAccentPreset,
+                    onAccentPresetChange = ::saveAccentPreset
                 )
 
                 if (showVersionAnnouncement) {
@@ -114,6 +128,24 @@ class MainActivity : ComponentActivity() {
             .putString("theme_mode", safeMode)
             .apply()
         appThemeMode = safeMode
+    }
+
+    private fun saveVisualStyle(style: String) {
+        val safeStyle = VisualStyles.sanitize(style)
+        getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE)
+            .edit()
+            .putString("visual_style", safeStyle)
+            .apply()
+        appVisualStyle = safeStyle
+    }
+
+    private fun saveAccentPreset(preset: String) {
+        val safePreset = AccentPresets.sanitize(preset)
+        getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE)
+            .edit()
+            .putString("accent_preset", safePreset)
+            .apply()
+        appAccentPreset = safePreset
     }
 
     private fun dismissVersionAnnouncement() {

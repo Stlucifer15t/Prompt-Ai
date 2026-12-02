@@ -105,6 +105,16 @@ class OverlayManager(private val context: Context) {
         return ThemePalettes.resolveMode(stored, systemIsDark())
     }
 
+    /** The accent preset chosen in the app, so the overlays wear the same hue. */
+    private fun resolvedAccentPreset(): String = try {
+        com.typeassist.app.ui.AccentPresets.sanitize(
+            context.getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE)
+                .getString("accent_preset", null)
+        )
+    } catch (e: Exception) {
+        "lime"
+    }
+
     fun showLoading(config: AppConfig) {
         if (!config.enableLoadingOverlay) return
         mainHandler.post {
@@ -627,7 +637,7 @@ class OverlayManager(private val context: Context) {
             hideResultChipInternal()
             if (actions.isEmpty()) return@post
 
-            val colors = ThemePalettes.overlayColors(themeMode)
+            val colors = ThemePalettes.overlayColors(themeMode, resolvedAccentPreset())
             val card = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -719,7 +729,7 @@ class OverlayManager(private val context: Context) {
         if (!config.enableUndoOverlay) return
         mainHandler.post {
             if (undoView != null) return@post
-            val colors = ThemePalettes.overlayColors(resolvedThemeMode(null))
+            val colors = ThemePalettes.overlayColors(resolvedThemeMode(null), resolvedAccentPreset())
             val pill = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -796,7 +806,7 @@ class OverlayManager(private val context: Context) {
         mainHandler.post {
             removePreviewInternal()
 
-            val colors = ThemePalettes.overlayColors(themeMode)
+            val colors = ThemePalettes.overlayColors(themeMode, resolvedAccentPreset())
 
             val card = android.widget.LinearLayout(context).apply {
                 orientation = android.widget.LinearLayout.VERTICAL
@@ -941,7 +951,7 @@ class OverlayManager(private val context: Context) {
         mainHandler.post {
             removeSnippetSelectionInternal()
 
-            val colors = ThemePalettes.overlayColors(themeMode)
+            val colors = ThemePalettes.overlayColors(themeMode, resolvedAccentPreset())
             val cardBgColor = colors.cardBackground
             val primaryTextColor = colors.titleText
             val secondaryTextColor = colors.bodyText

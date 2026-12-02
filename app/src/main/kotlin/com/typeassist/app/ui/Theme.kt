@@ -54,43 +54,40 @@ data class AppExtraColors(
     val hairline: Color
 )
 
-private val LightExtras = AppExtraColors(
+private fun lightExtras(ramp: AccentRamp) = AppExtraColors(
     success = Color(0xFF2E6A1F),
     successContainer = Color(0xFFE2F4DC),
     onSuccessContainer = Color(0xFF16330D),
     warning = Color(0xFF7A5A12),
     warningContainer = Color(0xFFF7EBCB),
     onWarningContainer = Color(0xFF2A1F04),
-    accentSoft = Color(LimeScale.LIME_100),
-    onAccentSoft = Color(LimeScale.LIME_900),
+    accentSoft = Color(ramp.c100),
+    onAccentSoft = Color(ramp.c900),
     hairline = Color(0xFFDDE0DA)
 )
 
-private val DarkExtras = AppExtraColors(
+private fun darkExtras(ramp: AccentRamp) = AppExtraColors(
     success = Color(0xFF8FE07A),
     successContainer = Color(0xFF162B14),
     onSuccessContainer = Color(0xFFB7F0A6),
     warning = Color(0xFFE8C67A),
     warningContainer = Color(0xFF33280F),
     onWarningContainer = Color(0xFFF6E5BE),
-    accentSoft = Color(LimeScale.LIME_900),
-    onAccentSoft = Color(LimeScale.LIME_200),
+    accentSoft = Color(ramp.c900),
+    onAccentSoft = Color(ramp.c200),
     hairline = Color(0xFF31353D)
 )
 
-private val AmoledExtras = DarkExtras.copy(
-    accentSoft = Color(0xFF141B08),
-    hairline = Color(0xFF282C33)
-)
+private val LocalAppExtraColors = staticCompositionLocalOf {
+    darkExtras(AccentPresets.forId(null).ramp)
+}
 
-private val LocalAppExtraColors = staticCompositionLocalOf { DarkExtras }
-
-private fun lightScheme(surfaces: SurfacePalette): ColorScheme = lightColorScheme(
-    primary = Color(LimeScale.LIME_700),
+private fun lightScheme(surfaces: SurfacePalette, ramp: AccentRamp): ColorScheme = lightColorScheme(
+    primary = Color(ramp.c700),
     onPrimary = Color.White,
-    primaryContainer = Color(LimeScale.LIME_100),
-    onPrimaryContainer = Color(LimeScale.LIME_900),
-    inversePrimary = Color(LimeScale.LIME_300),
+    primaryContainer = Color(ramp.c100),
+    onPrimaryContainer = Color(ramp.c900),
+    inversePrimary = Color(ramp.c300),
     secondary = Color(0xFF4A5058),
     onSecondary = Color.White,
     secondaryContainer = Color(0xFFE7EAE4),
@@ -123,12 +120,12 @@ private fun lightScheme(surfaces: SurfacePalette): ColorScheme = lightColorSchem
     surfaceContainerHighest = Color(surfaces.surfaceContainerHighest)
 )
 
-private fun darkScheme(surfaces: SurfacePalette): ColorScheme = darkColorScheme(
-    primary = Color(LimeScale.LIME_300),
-    onPrimary = Color(LimeScale.LIME_950),
-    primaryContainer = Color(LimeScale.LIME_900),
-    onPrimaryContainer = Color(LimeScale.LIME_200),
-    inversePrimary = Color(LimeScale.LIME_700),
+private fun darkScheme(surfaces: SurfacePalette, ramp: AccentRamp): ColorScheme = darkColorScheme(
+    primary = Color(ramp.c300),
+    onPrimary = Color(ramp.c950),
+    primaryContainer = Color(ramp.c900),
+    onPrimaryContainer = Color(ramp.c200),
+    inversePrimary = Color(ramp.c700),
     secondary = Color(0xFFAEB6C2),
     onSecondary = Color(0xFF1B1E22),
     secondaryContainer = Color(0xFF24272D),
@@ -161,25 +158,27 @@ private fun darkScheme(surfaces: SurfacePalette): ColorScheme = darkColorScheme(
     surfaceContainerHighest = Color(surfaces.surfaceContainerHighest)
 )
 
-private val LightColorScheme = lightScheme(ThemePalettes.LIGHT)
-private val DarkColorScheme = darkScheme(ThemePalettes.DARK)
-
 /** AMOLED keeps the Dark accents and swaps in the true-black surfaces. */
-private val AmoledColorScheme = darkScheme(ThemePalettes.AMOLED)
 
 /** The colour scheme for a stored Appearance value, with System resolved against the device. */
-private fun appColorScheme(resolvedMode: String): ColorScheme = when (resolvedMode) {
-    AppThemeMode.DARK -> DarkColorScheme
-    AppThemeMode.AMOLED -> AmoledColorScheme
-    else -> LightColorScheme
-}
+private fun appColorScheme(resolvedMode: String, ramp: AccentRamp): ColorScheme =
+    when (resolvedMode) {
+        AppThemeMode.DARK -> darkScheme(ThemePalettes.DARK, ramp)
+        AppThemeMode.AMOLED -> darkScheme(ThemePalettes.AMOLED, ramp)
+        else -> lightScheme(ThemePalettes.LIGHT, ramp)
+    }
 
 /** Matching extras for a resolved mode. */
-private fun appExtraColors(resolvedMode: String): AppExtraColors = when (resolvedMode) {
-    AppThemeMode.DARK -> DarkExtras
-    AppThemeMode.AMOLED -> AmoledExtras
-    else -> LightExtras
-}
+private fun appExtraColors(resolvedMode: String, ramp: AccentRamp): AppExtraColors =
+    when (resolvedMode) {
+        AppThemeMode.DARK -> darkExtras(ramp)
+        // AMOLED keeps the dark accents but sinks the soft accent almost to black.
+        AppThemeMode.AMOLED -> darkExtras(ramp).copy(
+            accentSoft = Color(ramp.c950),
+            hairline = Color(0xFF282C33)
+        )
+        else -> lightExtras(ramp)
+    }
 
 /**
  * The app's own typeface: Nunito, bundled as four static instances (4/5/6/700) so it renders
@@ -309,17 +308,19 @@ val MonoFamily: FontFamily = AppFontFamily
 /**
  * ============================== SHAPE ==============================
  *
- * A three-step ladder, used without exception: 14dp for controls (buttons, fields, small tiles),
- * 20dp for cards and grouped lists, 28dp for hero surfaces - the home hero, dialogs, bottom sheets
- * and the bottom bar. Pills (chips, status pills, the floating overlay) build their own full-round
- * shape on top of this ladder.
+ * A three-step ladder, used without exception: the control radius for buttons, fields and small
+ * tiles, the card radius for cards and grouped lists, and the hero radius for hero surfaces - the
+ * home hero, dialogs, bottom sheets and the bottom bar. The actual values come from the chosen
+ * [VisualStyle], so Soft rounds everything off and Sharp tightens it, while the default keeps the
+ * shipped 14/20/28dp ladder. Pills (chips, status pills, the floating overlay) build their own
+ * full-round shape on top of this ladder.
  */
-private val AppShapes = Shapes(
-    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-    small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-    medium = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-    large = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(28.dp)
+private fun appShapes(style: VisualStyle) = Shapes(
+    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape((style.chip * 2 / 3).coerceAtLeast(4).dp),
+    small = androidx.compose.foundation.shape.RoundedCornerShape(style.chip.dp),
+    medium = androidx.compose.foundation.shape.RoundedCornerShape(style.control.dp),
+    large = androidx.compose.foundation.shape.RoundedCornerShape(style.card.dp),
+    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(style.hero.dp)
 )
 
 /**
@@ -370,13 +371,16 @@ object Sizes {
 @Composable
 fun AppTheme(
     themeMode: String = AppThemeMode.SYSTEM,
+    visualStyle: String = "default",
+    accentPreset: String = "lime",
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
     val resolvedMode = ThemePalettes.resolveMode(themeMode, systemDark)
     val darkTheme = resolvedMode != AppThemeMode.LIGHT
-    val colorScheme = appColorScheme(resolvedMode)
-    val extras = appExtraColors(resolvedMode)
+    val ramp = AccentPresets.forId(accentPreset).ramp
+    val colorScheme = appColorScheme(resolvedMode, ramp)
+    val extras = appExtraColors(resolvedMode, ramp)
     val view = LocalView.current
 
     if (!view.isInEditMode) {
@@ -395,7 +399,7 @@ fun AppTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             typography = AppTypography,
-            shapes = AppShapes,
+            shapes = appShapes(VisualStyles.forId(visualStyle)),
             content = content
         )
     }
