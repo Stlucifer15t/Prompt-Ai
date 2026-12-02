@@ -111,10 +111,50 @@ jobs:
               print(f"::notice::{variant}: {tests} tests, {failures} failures, {errors} errors, {skipped} skipped")
           PY
 
+      - name: Check signing secrets
+        id: signing_check
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Signing secrets are not available (fork PR?) - building an unsigned APK."
+          fi
+
+      - name: Prepare Android release signing
+        if: steps.signing_check.outputs.available == 'true'
+        id: signing
+        uses: ./.github/actions/android-signing
+        with:
+          keystore_base64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          keystore_password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          key_alias: ${{ secrets.ANDROID_KEY_ALIAS }}
+          key_password: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
       - name: Build Full release variant
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
+          ANDROID_KEYSTORE_TYPE: ${{ secrets.ANDROID_KEYSTORE_TYPE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -o pipefail
           ./gradlew assembleFullRelease --stacktrace 2>&1 | tee build.log
+
+      - name: Verify signed APK
+        if: steps.signing_check.outputs.available == 'true'
+        run: |
+          apk="app/build/outputs/apk/full/release/app-full-release.apk"
+          test -f "$apk"
+          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$apksigner"
+          "$apksigner" verify --verbose "$apk"
 
       - name: Upload build log
         if: always()
@@ -124,12 +164,16 @@ jobs:
           path: build.log
           if-no-files-found: warn
 
+      # Signed whenever the keystore secrets are configured (the normal case);
+      # falls back to the unsigned APK only when they are missing.
       - name: Upload Full APK artifact
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: PromptAI-Full-unsigned
-          path: app/build/outputs/apk/full/release/app-full-release-unsigned.apk
+          name: PromptAI-Full
+          path: |
+            app/build/outputs/apk/full/release/app-full-release.apk
+            app/build/outputs/apk/full/release/app-full-release-unsigned.apk
           if-no-files-found: error
 
       # Prints the interesting part of the Gradle output as annotations, so a failed
