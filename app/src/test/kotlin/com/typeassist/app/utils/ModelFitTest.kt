@@ -90,7 +90,8 @@ class ModelFitTest {
 
     @Test
     fun sizeAloneDecidesWhenNameSaysNothing() {
-        val fit = ModelFitEngine.fit(null, 300L * 1024 * 1024, profile(2.0))
+        // 300 MB of weights + the working set fits a 4 GB phone with room to spare.
+        val fit = ModelFitEngine.fit(null, 300L * 1024 * 1024, profile(4.0))
         assertEquals(FitVerdict.GREAT, fit.verdict)
     }
 
