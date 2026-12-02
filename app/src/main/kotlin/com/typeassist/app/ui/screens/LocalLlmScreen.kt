@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -74,6 +76,7 @@ import com.typeassist.app.ui.components.StatusPill
 import com.typeassist.app.ui.components.StatusTone
 import com.typeassist.app.ui.components.SwitchRow
 import com.typeassist.app.utils.DeviceProfile
+import com.typeassist.app.utils.FitVerdict
 import com.typeassist.app.utils.LocalTier
 import com.typeassist.app.utils.ModelFit
 import com.typeassist.app.utils.ModelFitEngine

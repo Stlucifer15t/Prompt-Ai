@@ -97,7 +97,7 @@ object ModelFitEngine {
     ): ModelFit {
         val usable = LocalTier.usableRamBytes(profile)
         val weights = model?.weightBytes()?.takeIf { it > 0 } ?: fileSizeBytes
-        val need = weights + WORKING_SET_BYTES
+        val need = weights + WORKING_SET_BYTES.toLong()
         val sizeGb = need / (1024.0 * 1024.0 * 1024.0)
 
         if (!profile.is64Bit) {
