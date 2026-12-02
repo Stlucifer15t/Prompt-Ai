@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.Snippet
+import com.typeassist.app.data.SnippetVariables
 import com.typeassist.app.ui.MonoFamily
 import com.typeassist.app.ui.Sizes
 import com.typeassist.app.ui.Spacing
@@ -265,6 +266,26 @@ fun SnippetsScreen(
                     Spacer(Modifier.height(Spacing.sm))
                 }
                 SmallButton(text = "Add variation", onClick = { draftVariations.add("") })
+                Spacer(Modifier.height(Spacing.md))
+                Text(
+                    text = "Variables are filled in when the snippet is inserted.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(Spacing.xs))
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    SnippetVariables.ALL.forEach { (variable, label) ->
+                        SmallButton(
+                            text = label,
+                            onClick = {
+                                if (draftVariations.isNotEmpty()) {
+                                    val last = draftVariations.size - 1
+                                    draftVariations[last] = draftVariations[last] + variable
+                                }
+                            }
+                        )
+                    }
+                }
             }
             SheetActions {
                 PrimaryButton(

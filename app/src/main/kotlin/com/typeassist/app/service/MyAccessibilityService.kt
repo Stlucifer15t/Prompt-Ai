@@ -32,6 +32,7 @@ import com.typeassist.app.data.HistoryManager
 import com.typeassist.app.data.HistoryStore
 import com.typeassist.app.data.SecretStore
 import com.typeassist.app.data.Secrets
+import com.typeassist.app.data.SnippetVariables
 import com.typeassist.app.data.UsageStore
 import com.typeassist.app.data.UsageTracker
 import com.typeassist.app.data.LoadingIndicatorStyle
@@ -85,7 +86,10 @@ class MyAccessibilityService : AccessibilityService() {
         private val TEXT_TOOLS: Map<String, (String) -> String> = mapOf(
             ".upper" to { s -> s.uppercase() },
             ".lower" to { s -> s.lowercase() },
-            ".title" to { s -> com.typeassist.app.utils.UtilityBelt.titleCase(s) }
+            ".title" to { s -> com.typeassist.app.utils.UtilityBelt.titleCase(s) },
+            ".sentence" to { s -> com.typeassist.app.utils.UtilityBelt.sentenceCase(s) },
+            ".punct" to { s -> com.typeassist.app.utils.UtilityBelt.autoPunctuate(s) },
+            ".space" to { s -> com.typeassist.app.utils.UtilityBelt.cleanSpacing(s) }
         )
 
     }
@@ -444,7 +448,10 @@ class MyAccessibilityService : AccessibilityService() {
                                     }
                                     val prefix = currentText.substring(0, idx)
                                     val suffix = currentText.substring(idx + fullTrigger.length)
-                                    val newText = prefix + selected + suffix
+                                    val resolved = SnippetVariables.resolve(
+                                        selected, this@MyAccessibilityService, inputNode.packageName?.toString()
+                                    )
+                                    val newText = prefix + resolved + suffix
                                     pasteText(inputNode, newText)
                                 }
                                 return
@@ -455,7 +462,10 @@ class MyAccessibilityService : AccessibilityService() {
                                     if (!inputNode.refresh()) return@Runnable
                                     val prefix = currentText.substring(0, idx)
                                     val suffix = currentText.substring(idx + fullTrigger.length)
-                                    val newText = prefix + replacement + suffix
+                                    val resolved = SnippetVariables.resolve(
+                                        replacement, this@MyAccessibilityService, inputNode.packageName?.toString()
+                                    )
+                                    val newText = prefix + resolved + suffix
                                     pasteText(inputNode, newText)
                                 }
                                 pendingTriggerRunnable = runnable
