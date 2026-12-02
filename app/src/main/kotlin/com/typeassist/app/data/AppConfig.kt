@@ -58,7 +58,15 @@ data class AppConfig(
      * contact sent (and layout the text reader cannot see). Off by default: a screenshot is the
      * whole screen, so the user opts in explicitly.
      */
-    var screenImageEnabled: Boolean = false
+    var screenImageEnabled: Boolean = false,
+
+    // --- Added in 4.11.0 ---
+    /**
+     * After a screen command, the result chip gains a "Context" action showing the exact labelled
+     * text that was sent to the model. Off by default: it exists to diagnose bad replies, not to
+     * be reviewed after every good one.
+     */
+    var showCapturedContext: Boolean = false
 ) : Serializable
 
 data class CloudflareConfig(

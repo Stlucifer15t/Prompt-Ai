@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Spellcheck
 import androidx.compose.material.icons.filled.TextFields
@@ -333,7 +334,36 @@ fun GuideScreen(
                 }
             }
 
-            // ---- 9. When something goes wrong ---------------------------------------------------
+            // ---- 9. On-device models --------------------------------------------------------------
+            item {
+                GuideSection(
+                    title = "On-device models",
+                    description = "Run an AI entirely on this phone - no key, no network.",
+                    icon = Icons.Default.Memory
+                ) {
+                    GuideItem(
+                        "Discover tab",
+                        "Models that fit",
+                        "The phone reads its own memory and cores, then ranks models before you " +
+                            "download: green runs comfortably, amber is tight, red will not fit."
+                    )
+                    GuideItem(
+                        "Download & set up",
+                        "One-tap setup",
+                        "Downloading from Discover also sets the recommended threads and GPU " +
+                            "setting for this phone."
+                    )
+                    GuideItem(
+                        "≈ 12 tok/s",
+                        "Measured speed",
+                        "After you have used a model, its real speed on this phone is shown in " +
+                            "the catalogue as an estimate for similar models."
+                    )
+                    GuideNote("Small models need simple instructions: .reply uses a shortened rule set on local models for exactly that reason.")
+                }
+            }
+
+            // ---- 10. When something goes wrong ---------------------------------------------------
             item {
                 AppCard {
                     Text(

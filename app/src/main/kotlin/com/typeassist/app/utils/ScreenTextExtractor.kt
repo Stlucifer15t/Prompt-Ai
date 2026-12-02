@@ -23,6 +23,17 @@ data class ScreenContextOptions(
     /** Label each block "Them:" / "Me:" when the layout looks like a conversation. */
     val chatLabels: Boolean = true,
     val maxChars: Int = ScreenTextExtractor.MAX_CONTEXT_CHARS,
+    /**
+     * Recency window for labelled conversations: at most this many message lines are kept, always
+     * the newest ones. Guards against long chats where the message being replied to would
+     * otherwise be pushed out of the prompt.
+     */
+    val maxMessages: Int = ScreenTextExtractor.MAX_MESSAGES,
+    /**
+     * When set, blocks at or below this screen Y are dropped - the input field and everything
+     * under it (keyboard, suggestions). The conversation lives above the cursor.
+     */
+    val maxBottom: Int? = null,
     /** Packages whose text is never used: our own overlay, and system chrome. */
     val excludedPackages: Set<String> = ScreenTextExtractor.EXCLUDED_PACKAGES
 )
@@ -38,6 +49,9 @@ object ScreenTextExtractor {
     /** Roughly 4000 characters: enough for a screenful of chat without blowing up the prompt. */
     const val MAX_CONTEXT_CHARS = 4000
 
+    /** At most this many message lines are sent from a labelled conversation. */
+    const val MAX_MESSAGES = 20
+
     /** Status bar, navigation bar and anything else that is not the app the user is looking at. */
     val EXCLUDED_PACKAGES: Set<String> = setOf("com.android.systemui", "android")
 
@@ -47,6 +61,12 @@ object ScreenTextExtractor {
     /** Left/right halves decide who wrote a block; only clearly off-centre blocks are labelled. */
     private const val ME_ZONE = 0.65
     private const val THEM_ZONE = 0.45
+
+    /**
+     * A block wider than this fraction of the screen is chrome, not a message: date separators,
+     * headers, toolbars. Labelling those as somebody's message confuses the reply.
+     */
+    private const val SYSTEM_LINE_WIDTH = 0.85
 
     private const val TRUNCATION_NOTICE = "[earlier screen content omitted]\n"
 
@@ -64,16 +84,43 @@ object ScreenTextExtractor {
 
         if (usable.isEmpty()) return null
 
-        val withLabels = if (options.chatLabels && looksLikeConversation(usable, screenWidth)) {
-            usable.map { block ->
-                val label = if (block.centerX >= (screenWidth * ME_ZONE)) LABEL_ME else LABEL_THEM
-                "$label ${block.text}"
-            }
+        val conversation = options.chatLabels && looksLikeConversation(usable, screenWidth)
+        val withLabels = if (conversation) {
+            usable.map { block -> label(block, screenWidth) }
         } else {
             usable.map { it.text }
         }
 
-        return truncateKeepingBottom(withLabels.distinctConsecutive(), options.maxChars)
+        val windowed = if (conversation) recentWindow(withLabels, options.maxMessages) else withLabels
+        return truncateKeepingBottom(windowed.distinctConsecutive(), options.maxChars)
+    }
+
+    /**
+     * Labels one block. Clearly right-aligned blocks are the user's own messages, clearly
+     * left-aligned ones the other person's. The middle zone and full-width chrome (date
+     * separators, headers) stay unlabelled: guessing there would put words in the wrong mouth.
+     */
+    private fun label(block: ScreenTextBlock, screenWidth: Int): String {
+        val widthFraction = (block.right - block.left).toFloat() / screenWidth
+        if (widthFraction > SYSTEM_LINE_WIDTH) return block.text
+        return when {
+            block.centerX >= screenWidth * ME_ZONE -> "$LABEL_ME ${block.text}"
+            block.centerX <= screenWidth * THEM_ZONE -> "$LABEL_THEM ${block.text}"
+            else -> block.text
+        }
+    }
+
+    /**
+     * Keeps only the newest [maxMessages] message lines of a labelled conversation, together with
+     * any unlabelled lines inside that window. The line being replied to is the newest one, so the
+     * window always ends at it - truncation from the top can never eat the message that matters.
+     */
+    private fun recentWindow(lines: List<String>, maxMessages: Int): List<String> {
+        if (maxMessages <= 0) return lines
+        val labelled = lines.indices.filter { lines[it].startsWith(LABEL_THEM) || lines[it].startsWith(LABEL_ME) }
+        if (labelled.size <= maxMessages) return lines
+        val cutoff = labelled[labelled.size - maxMessages]
+        return lines.subList(cutoff, lines.size)
     }
 
     /** True when the visible package is on the user's "never read" list. */
@@ -86,6 +133,8 @@ object ScreenTextExtractor {
         if (block.text.isBlank()) return false
         if (!block.isUsable) return false
         if (block.isEditable || block.isPassword) return false
+        // Everything at or below the input field is keyboard, suggestions or the field itself.
+        if (options.maxBottom != null && block.top >= options.maxBottom) return false
         val pkg = block.packageName.trim().lowercase()
         if (pkg.isNotEmpty() && (pkg in options.excludedPackages || options.excludedPackages.any { it.equals(pkg, true) })) {
             return false

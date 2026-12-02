@@ -38,23 +38,33 @@ object ScreenPrompts {
         val length = ReplyStyle.sanitizeLength(config?.replyLength)
         val voice = voiceSample?.trim().orEmpty()
 
+        // Small on-device models follow three rules far better than ten: the full rule set is for
+        // models that can hold it all at once.
+        val compact = config?.provider == "local"
+
         // The rules are numbered as they are added, so inserting one never leaves a gap or a
         // duplicate in what the model reads.
         val rules = mutableListOf<String>()
-        rules += "Reply to the most recent Them: line. Use the older lines only to understand it."
-        rules += "Write in the same language as the message you are replying to."
-        rules += "Copy the user's voice from the Me: lines: vocabulary, sentence length, punctuation, " +
-            "capitalisation, emoji and level of formality. Do not upgrade their wording, and do not " +
-            "use words they would not use."
-        rules += "Match the length of the message you are answering. A one-line message gets a " +
-            "one-line reply; never pad a short answer to look more thorough."
-        rules += "Never invent facts, times, names, prices or commitments that are not in the " +
-            "conversation. If something is needed but unknown, leave it out rather than guessing."
-        rules += "Return only the message text, ready to send: no labels, no quotes, no subject " +
-            "line, no signature and no placeholders such as [name]."
-        rules += "No markdown. No bullet lists unless the user's own messages use them."
-        rules += "Avoid stiff or inflated phrasing (\"I hope this finds you well\", \"I would like " +
-            "to kindly inform you\", \"delve into\"), and do not explain your reasoning."
+        if (compact) {
+            rules += "Reply to the most recent Them: line as the user would. Use older lines only for context."
+            rules += "Write in the same language as the message you are replying to, and about the same length."
+            rules += "Return only the message text: no labels, no quotes, no explanations."
+        } else {
+            rules += "Reply to the most recent Them: line. Use the older lines only to understand it."
+            rules += "Write in the same language as the message you are replying to."
+            rules += "Copy the user's voice from the Me: lines: vocabulary, sentence length, punctuation, " +
+                "capitalisation, emoji and level of formality. Do not upgrade their wording, and do not " +
+                "use words they would not use."
+            rules += "Match the length of the message you are answering. A one-line message gets a " +
+                "one-line reply; never pad a short answer to look more thorough."
+            rules += "Never invent facts, times, names, prices or commitments that are not in the " +
+                "conversation. If something is needed but unknown, leave it out rather than guessing."
+            rules += "Return only the message text, ready to send: no labels, no quotes, no subject " +
+                "line, no signature and no placeholders such as [name]."
+            rules += "No markdown. No bullet lists unless the user's own messages use them."
+            rules += "Avoid stiff or inflated phrasing (\"I hope this finds you well\", \"I would like " +
+                "to kindly inform you\", \"delve into\"), and do not explain your reasoning."
+        }
         if (voice.isNotBlank()) {
             rules += "Here is how the user actually writes, copied from their own messages. Match " +
                 "this style, not a general idea of a helpful assistant:\n---\n" + voice + "\n---"

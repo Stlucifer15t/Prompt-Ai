@@ -7,6 +7,7 @@ import android.os.Looper
 import android.util.Log
 import com.typeassist.app.data.AppConfig
 import com.typeassist.app.service.MyAccessibilityService
+import com.typeassist.app.utils.ModelSpeed
 import java.io.File
 import java.io.FileOutputStream
 
@@ -111,15 +112,31 @@ class LocalLlmClient(private val service: MyAccessibilityService) : AiProvider {
                 Log.d(TAG, "KOTLIN: Calling native inference bridge...")
                 Log.d(TAG, "KOTLIN: Full Prompt Sent to C++: [$fullPrompt]")
                 
+                val startedAt = System.currentTimeMillis()
                 val response = service.generateResponseNative(
                     fullPrompt,
                     localLlmConfig.temperature,
                     localLlmConfig.topP,
                     localLlmConfig.maxTokens
                 )
+                val elapsedMs = System.currentTimeMillis() - startedAt
 
                 Log.d(TAG, "KOTLIN: Native bridge returned. Response length: ${response.length}")
                 Log.d(TAG, "KOTLIN: Response Text: [$response]")
+
+                // Every real generation is a speed measurement for this model on this phone.
+                if (!response.startsWith("Error:")) {
+                    try {
+                        ModelSpeed.record(
+                            service,
+                            currentModelPath.ifBlank { modelUriOrPath },
+                            elapsedMs,
+                            response.length
+                        )
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Speed recording failed: ${e.message}")
+                    }
+                }
 
                 mainHandler.post {
                     if (response.startsWith("Error:")) {

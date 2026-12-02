@@ -27,41 +27,58 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import com.typeassist.app.api.HttpClients
 import com.typeassist.app.api.ModelDownloader
 import com.typeassist.app.data.AppConfig
+import com.typeassist.app.data.CatalogEntry
+import com.typeassist.app.data.HuggingFaceCatalog
+import com.typeassist.app.data.SnippetVariables
 import com.typeassist.app.data.isReasoningModel
 import com.typeassist.app.ui.MonoFamily
 import com.typeassist.app.ui.Spacing
 import com.typeassist.app.ui.components.AppCard
 import com.typeassist.app.ui.components.AppScaffold
+import com.typeassist.app.ui.components.AppSearchField
 import com.typeassist.app.ui.components.AppTextField
 import com.typeassist.app.ui.components.AppTopBar
 import com.typeassist.app.ui.components.CardFact
+import com.typeassist.app.ui.components.CardTone
 import com.typeassist.app.ui.components.CollapsibleCard
 import com.typeassist.app.ui.components.DangerButton
 import com.typeassist.app.ui.components.GhostButton
 import com.typeassist.app.ui.components.GroupCard
+import com.typeassist.app.ui.components.InlineError
 import com.typeassist.app.ui.components.NoticeCard
 import com.typeassist.app.ui.components.NoticeTone
 import com.typeassist.app.ui.components.PrimaryButton
 import com.typeassist.app.ui.components.RowDivider
 import com.typeassist.app.ui.components.ScreenIntro
-import com.typeassist.app.ui.components.SectionHeader
 import com.typeassist.app.ui.components.SecondaryButton
+import com.typeassist.app.ui.components.SegmentedTabs
+import com.typeassist.app.ui.components.SectionHeader
 import com.typeassist.app.ui.components.SettingRow
 import com.typeassist.app.ui.components.SmallButton
 import com.typeassist.app.ui.components.StatusPill
 import com.typeassist.app.ui.components.StatusTone
 import com.typeassist.app.ui.components.SwitchRow
+import com.typeassist.app.utils.DeviceProfile
+import com.typeassist.app.utils.LocalTier
+import com.typeassist.app.utils.ModelFit
+import com.typeassist.app.utils.ModelFitEngine
+import com.typeassist.app.utils.ModelSpeed
+import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
 
@@ -139,13 +156,94 @@ fun LocalLlmScreen(
     val fileName = modelName(context, modelPath)
     val looksLikeReasoningModel = isReasoningModel(modelPath)
 
+    // The device profile drives the Discover tab: what fits, and what one-tap setup writes.
+    val profile = remember { DeviceProfile.read(context) }
+
+    /**
+     * Downloads a GGUF from [url] into the app cache. When [applyRecommended] is set (the Discover
+     * tab's one-tap setup), the recommended threads and GPU setting for this phone are written
+     * together with the model path, so the model is ready to use the moment it lands.
+     */
+    fun startDownload(url: String, applyRecommended: Boolean) {
+        if (url.isBlank() || downloading) return
+        downloading = true
+        downloadedBytes = 0L
+        totalBytes = -1L
+        downloadError = null
+        downloader.download(
+            url = url,
+            destination = cacheFile,
+            onProgress = { done, total ->
+                downloadedBytes = done
+                totalBytes = total
+            },
+            onFinished = { result ->
+                downloading = false
+                result.fold(
+                    onSuccess = { file ->
+                        modelPath = file.absolutePath
+                        cachedSize = file.length()
+                        val recommended = ModelFitEngine.recommendedSettings(profile)
+                        val newLocalConfig = if (applyRecommended) {
+                            config.localLlmConfig.copy(
+                                modelPath = file.absolutePath,
+                                numThreads = recommended.first,
+                                useGpu = recommended.second
+                            )
+                        } else {
+                            config.localLlmConfig.copy(modelPath = file.absolutePath)
+                        }
+                        onSave(config.copy(localLlmConfig = newLocalConfig))
+                        Toast.makeText(
+                            context,
+                            if (applyRecommended) {
+                                "Model downloaded and set up for your phone"
+                            } else {
+                                "Model downloaded and ready"
+                            },
+                            Toast.LENGTH_LONG
+                        ).show()
+                    },
+                    onFailure = { error ->
+                        downloadError = error.message ?: "The download failed."
+                    }
+                )
+            }
+        )
+    }
+
+    // Discover first when nothing is set up yet: the fastest path to a working offline model.
+    var tab by rememberSaveable { mutableIntStateOf(if (modelPath.isBlank()) 0 else 1) }
+
     AppScaffold(
         topBar = { AppTopBar(title = "Local model", onBack = onBack, large = true) }
     ) { padding ->
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
+                .padding(padding)
+        ) {
+            SegmentedTabs(
+                items = listOf("Discover", "On device"),
+                selectedIndex = tab,
+                onSelect = { tab = it },
+                modifier = Modifier.padding(horizontal = Spacing.screen)
+            )
+            if (tab == 0) {
+                DiscoverContent(
+                    profile = profile,
+                    hasModel = modelPath.isNotBlank(),
+                    downloading = downloading,
+                    downloadedBytes = downloadedBytes,
+                    totalBytes = totalBytes,
+                    downloadError = downloadError,
+                    onDownload = { url -> startDownload(url, applyRecommended = true) },
+                    onOpenOnDevice = { tab = 1 }
+                )
+            } else {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize(),
             contentPadding = PaddingValues(
                 start = Spacing.screen,
                 end = Spacing.screen,
@@ -450,41 +548,7 @@ fun LocalLlmScreen(
                                 if (downloadUrl.isBlank()) {
                                     downloadError = "Paste a link to a .gguf file first."
                                 } else {
-                                    downloading = true
-                                    downloadedBytes = 0L
-                                    totalBytes = -1L
-                                    downloader.download(
-                                        url = downloadUrl,
-                                        destination = cacheFile,
-                                        onProgress = { done, total ->
-                                            downloadedBytes = done
-                                            totalBytes = total
-                                        },
-                                        onFinished = { result ->
-                                            downloading = false
-                                            result.fold(
-                                                onSuccess = { file ->
-                                                    modelPath = file.absolutePath
-                                                    cachedSize = file.length()
-                                                    onSave(
-                                                        config.copy(
-                                                            localLlmConfig = config.localLlmConfig.copy(
-                                                                modelPath = file.absolutePath
-                                                            )
-                                                        )
-                                                    )
-                                                    Toast.makeText(
-                                                        context,
-                                                        "Model downloaded and ready",
-                                                        Toast.LENGTH_LONG
-                                                    ).show()
-                                                },
-                                                onFailure = { error ->
-                                                    downloadError = error.message ?: "The download failed."
-                                                }
-                                            )
-                                        }
-                                    )
+                                    startDownload(downloadUrl, applyRecommended = false)
                                 }
                             },
                             enabled = downloadUrl.isNotBlank()
@@ -502,12 +566,275 @@ fun LocalLlmScreen(
                 }
             }
         }
+        }
+        }
+    }
+}
+
+/**
+ * ============================== DISCOVER ==============================
+ *
+ * The model catalogue, ranked for this phone. The device profile decides what gets a green badge,
+ * the curated shortlist guarantees the screen is useful offline, and live Hugging Face search keeps
+ * it current. Downloading from here is one tap: the recommended threads and GPU setting for this
+ * phone are written together with the model.
+ */
+@Composable
+private fun DiscoverContent(
+    profile: DeviceProfile,
+    hasModel: Boolean,
+    downloading: Boolean,
+    downloadedBytes: Long,
+    totalBytes: Long,
+    downloadError: String?,
+    onDownload: (String) -> Unit,
+    onOpenOnDevice: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var searchResults by remember { mutableStateOf<List<CatalogEntry>?>(null) }
+    var searching by remember { mutableStateOf(false) }
+
+    val tier = LocalTier.forProfile(profile)
+    val curated = remember {
+        HuggingFaceCatalog.curated()
+            .map { Pair(it, ModelFitEngine.fit(it.info, it.fileSizeBytes, profile)) }
+            .sortedWith(
+                compareBy({ it.second.verdict.ordinal }, { it.first.info?.paramsB ?: 99.0 })
+            )
+    }
+
+    fun search(query: String) {
+        searching = true
+        scope.launch {
+            val results = HuggingFaceCatalog.search(HttpClients.shared(), query)
+            searchResults = results
+            searching = false
+        }
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = Spacing.screen,
+            end = Spacing.screen,
+            top = Spacing.sm,
+            bottom = Spacing.xxxl
+        ),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+    ) {
+        item {
+            ScreenIntro(
+                "Models that fit this phone, ranked before you download. Everything here runs " +
+                    "on the device - no API key, no network at answer time."
+            )
+        }
+
+        item {
+            AppCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "This phone: ${tier.label}",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(Spacing.xxs))
+                        Text(
+                            text = "${"%.1f".format(profile.totalRamGb)} GB RAM · ${profile.cores} cores · ${profile.socModel}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    StatusPill(
+                        text = "Up to ${tier.maxParamsB.toBigDecimal().stripTrailingZeros().toPlainString()}B",
+                        tone = StatusTone.Active
+                    )
+                }
+                Spacer(Modifier.height(Spacing.xs))
+                Text(
+                    text = tier.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        if (!hasModel) {
+            item {
+                AppCard(tone = CardTone.Accent) {
+                    Text(
+                        text = "Get a model that fits",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(Spacing.xs))
+                    Text(
+                        text = "One tap downloads the best model for this phone and sets it up - " +
+                            "threads, GPU and all. You can change it later.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(Spacing.md))
+                    val pick = curated.firstOrNull { it.second.verdict == FitVerdict.GREAT }
+                        ?: curated.firstOrNull()
+                    PrimaryButton(
+                        text = if (pick != null) "Set up ${pick.first.title}" else "No model fits this phone",
+                        onClick = { pick?.let { onDownload(it.first.downloadUrl) } },
+                        enabled = pick != null && !downloading,
+                        loading = downloading,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+
+        if (downloading) {
+            item {
+                AppCard {
+                    val percent = if (totalBytes > 0) {
+                        ((downloadedBytes * 100) / totalBytes).toInt().coerceIn(0, 100)
+                    } else -1
+                    Text(
+                        text = if (totalBytes > 0) {
+                            "Downloading… ${formatFileSize(downloadedBytes)} of ${formatFileSize(totalBytes)} ($percent%)"
+                        } else {
+                            "Downloading… ${formatFileSize(downloadedBytes)}"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(Spacing.xs))
+                    LinearProgressIndicator(
+                        progress = {
+                            if (totalBytes > 0) (downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 1f) else 0f
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+
+        downloadError?.let { message ->
+            item { InlineError(message = message) }
+        }
+
+        item {
+            AppSearchField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = "Search Hugging Face GGUF models"
+            )
+        }
+
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                SmallButton(
+                    text = if (searching) "Searching…" else "Search",
+                    onClick = { search(searchQuery) },
+                    enabled = searchQuery.isNotBlank() && !searching
+                )
+                if (searchResults != null) {
+                    SmallButton(
+                        text = "Show recommended",
+                        onClick = { searchResults = null; searchQuery = "" }
+                    )
+                }
+            }
+        }
+
+        val shown: List<Pair<CatalogEntry, ModelFit>> = if (searchResults != null) {
+            (searchResults ?: emptyList()).map {
+                Pair(it, ModelFitEngine.fit(it.info, it.fileSizeBytes, profile))
+            }
+        } else {
+            curated
+        }
+
+        items(shown.size) { index ->
+            val (entry, fit) = shown[index]
+            CatalogCard(
+                entry = entry,
+                fit = fit,
+                speedEstimate = ModelSpeed.estimateForParams(context, entry.info?.paramsB),
+                enabled = !downloading,
+                onDownload = { onDownload(entry.downloadUrl) }
+            )
+        }
+
+        item {
+            GhostButton(
+                text = "Manage the model on this device",
+                onClick = onOpenOnDevice
+            )
+        }
+    }
+}
+
+/** One catalogue model: name, size facts, the fit verdict for this phone, and a download button. */
+@Composable
+private fun CatalogCard(
+    entry: CatalogEntry,
+    fit: ModelFit,
+    speedEstimate: Float?,
+    enabled: Boolean,
+    onDownload: () -> Unit
+) {
+    AppCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = entry.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(Spacing.xxs))
+                Text(
+                    text = buildString {
+                        entry.info?.paramsB?.let { params ->
+                            append("${params.toBigDecimal().stripTrailingZeros().toPlainString()}B")
+                            entry.info?.quant?.let { quant -> append(" · $quant") }
+                            append(" · ")
+                        }
+                        append(formatFileSize(entry.fileSizeBytes))
+                        speedEstimate?.let { speed -> append(" · ≈ ${speed.toInt()} tok/s") }
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(Modifier.width(Spacing.sm))
+            StatusPill(
+                text = fit.verdict.label,
+                tone = when (fit.verdict) {
+                    FitVerdict.GREAT -> StatusTone.Active
+                    FitVerdict.TIGHT -> StatusTone.Warning
+                    FitVerdict.TOO_BIG -> StatusTone.Critical
+                }
+            )
+        }
+        Spacer(Modifier.height(Spacing.xs))
+        Text(
+            text = fit.reason,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(Spacing.sm))
+        SmallButton(
+            text = if (fit.verdict == FitVerdict.TOO_BIG) "Too big for this phone" else "Download & set up",
+            onClick = onDownload,
+            enabled = enabled && fit.verdict != FitVerdict.TOO_BIG
+        )
     }
 }
 
 /** Best-effort file name for a SAF uri or a plain path. */
-private fun modelName(context: android.content.Context, uriOrPath: String): String {
-    if (uriOrPath.isBlank()) return "No model selected"
+private fun modelName(context: android.content.Context, uriOrPath: String): String {    if (uriOrPath.isBlank()) return "No model selected"
     if (!uriOrPath.startsWith("content://")) {
         return uriOrPath.substringAfterLast('/').ifBlank { uriOrPath }
     }

@@ -183,6 +183,9 @@ class MyAccessibilityService : AccessibilityService() {
     /** The command that produced the current result, so the chip can offer Retry. */
     private var lastCommand: PendingAiCommand? = null
 
+    /** The labelled screen context of the last screen command, for the opt-in "Context" chip. */
+    private var lastCapturedContext: String? = null
+
     /** Text we last wrote into a field ourselves; events echoing it are ignored. */
     private var lastAppliedText: String? = null
     private var lastAppliedAt: Long = 0L
@@ -953,11 +956,24 @@ class MyAccessibilityService : AccessibilityService() {
             return true
         }
 
-        val screenContext = reader.readScreenContext(config)
+        // The input field anchors the read: the conversation lives above it, and the keyboard
+        // and suggestion strip below it are not content.
+        val inputTop = try {
+            val bounds = android.graphics.Rect()
+            inputNode.getBoundsInScreen(bounds)
+            bounds.top
+        } catch (e: Exception) {
+            null
+        }
+
+        val screenContext = reader.readScreenContext(config, inputTop)
         if (screenContext.isNullOrBlank()) {
             overlayManager.showToast("Could not read this screen")
             return true
         }
+
+        // Kept for the opt-in "Context" chip action: what the model actually saw.
+        lastCapturedContext = screenContext
 
         // .reply is rewritten with the user's own messages quoted back at the model: the rules say
         // "copy the Me: lines", and a short sample of them makes that instruction concrete.
@@ -1126,19 +1142,28 @@ class MyAccessibilityService : AccessibilityService() {
 
     private fun showResultChipFor(config: AppConfig) {
         if (!config.showResultChip) return
+        val actions = mutableListOf(
+            OverlayManager.ChipAction("Accept") { overlayManager.hideResultChip() },
+            OverlayManager.ChipAction("Reject") {
+                overlayManager.hideResultChip()
+                performUndo()
+            },
+            OverlayManager.ChipAction("Retry") {
+                overlayManager.hideResultChip()
+                retryLastCommand(config)
+            }
+        )
+        // Opt-in: show exactly what the screen read produced, so a bad reply can be diagnosed.
+        val captured = lastCapturedContext
+        if (config.showCapturedContext && !captured.isNullOrBlank()) {
+            actions += OverlayManager.ChipAction("Context") {
+                overlayManager.hideResultChip()
+                overlayManager.showContextDialog(captured, overlayThemeMode())
+            }
+        }
         overlayManager.showResultChip(
             config = config,
-            actions = listOf(
-                OverlayManager.ChipAction("Accept") { overlayManager.hideResultChip() },
-                OverlayManager.ChipAction("Reject") {
-                    overlayManager.hideResultChip()
-                    performUndo()
-                },
-                OverlayManager.ChipAction("Retry") {
-                    overlayManager.hideResultChip()
-                    retryLastCommand(config)
-                }
-            ),
+            actions = actions,
             themeMode = overlayThemeMode()
         )
     }

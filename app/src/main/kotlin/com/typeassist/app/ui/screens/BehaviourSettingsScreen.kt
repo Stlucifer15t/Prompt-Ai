@@ -115,6 +115,9 @@ fun BehaviourSettingsScreen(
     var screenImageEnabled by remember(config.screenImageEnabled) {
         mutableStateOf(config.screenImageEnabled)
     }
+    var showCapturedContext by remember(config.showCapturedContext) {
+        mutableStateOf(config.showCapturedContext)
+    }
     var blockedPackages by remember(config.screenContextBlockedPackages) {
         mutableStateOf(config.screenContextBlockedPackages.orEmpty().toList())
     }
@@ -577,6 +580,19 @@ fun BehaviourSettingsScreen(
                                         onCheckedChange = {
                                             screenImageEnabled = it
                                             onSave(config.copy(screenImageEnabled = it))
+                                        }
+                                    )
+                                    RowDivider()
+                                    SwitchRow(
+                                        title = "Show what Prompt AI reads",
+                                        description = "After a screen command, the result chip gains a " +
+                                            "\"Context\" action showing the exact text that was sent. " +
+                                            "Use it to work out why a reply went wrong.",
+                                        checked = showCapturedContext,
+                                        enabled = screenContextEnabled,
+                                        onCheckedChange = {
+                                            showCapturedContext = it
+                                            onSave(config.copy(showCapturedContext = it))
                                         }
                                     )
                                 }
