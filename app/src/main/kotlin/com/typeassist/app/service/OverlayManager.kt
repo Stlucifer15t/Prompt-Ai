@@ -935,6 +935,121 @@ class OverlayManager(private val context: Context) {
     fun showToast(message: String) {
         mainHandler.post { Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
     }
+
+    /**
+     * The "What did Prompt AI read?" dialog: the exact labelled screen context that was sent with
+     * the last screen command. Opt-in (Behaviour → "Show what Prompt AI reads"), because it exists
+     * to make bad replies diagnosable, not to be looked at after every good one.
+     */
+    fun showContextDialog(text: String, themeMode: String) {
+        mainHandler.post {
+            removePreviewInternal()
+
+            val colors = ThemePalettes.overlayColors(themeMode, resolvedAccentPreset())
+
+            val card = android.widget.LinearLayout(context).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                setPadding(cardPadding, cardPadding, cardPadding, dp(10f))
+                background = GradientDrawable().apply {
+                    setColor(colors.cardBackground)
+                    cornerRadius = cardRadius
+                    setStroke(hairlineWidth.toInt().coerceAtLeast(1), colors.cardStroke)
+                }
+                isClickable = true
+                elevation = dpF(8f)
+            }
+
+            val title = android.widget.TextView(context).apply {
+                this.text = "What Prompt AI read"
+                textSize = 17f
+                setTextColor(colors.titleText)
+                typeface = sansMedium
+            }
+            card.addView(title)
+
+            val hint = android.widget.TextView(context).apply {
+                this.text = "The screen text sent with your last command. \"Them:\" and \"Me:\" mark who wrote each line."
+                textSize = 12f
+                setTextColor(colors.mutedText)
+                setPadding(0, dp(4f), 0, dp(12f))
+            }
+            card.addView(hint)
+
+            val scrollView = android.widget.ScrollView(context).apply {
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                    0
+                ).apply { weight = 1f }
+            }
+            scrollView.layoutParams.height = (context.resources.displayMetrics.heightPixels * 0.4).toInt()
+
+            val contentText = android.widget.TextView(context).apply {
+                this.text = text
+                textSize = 14f
+                setTextColor(colors.bodyText)
+                setLineSpacing(dpF(3f), 1f)
+                setTextIsSelectable(true)
+            }
+            scrollView.addView(contentText)
+            card.addView(scrollView)
+
+            val btnRow = android.widget.LinearLayout(context).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                gravity = Gravity.END
+                setPadding(0, dp(16f), 0, 0)
+            }
+
+            fun createButton(label: String, color: Int, onClick: () -> Unit): Button {
+                return Button(context).apply {
+                    this.text = label
+                    textSize = 14f
+                    setTextColor(color)
+                    typeface = sansMedium
+                    isAllCaps = false
+                    stateListAnimator = null
+                    background = GradientDrawable().apply {
+                        setColor(Color.TRANSPARENT)
+                        cornerRadius = dpF(8f)
+                    }
+                    setPadding(dp(14f), dp(10f), dp(14f), dp(10f))
+                    minWidth = 0
+                    minimumWidth = 0
+                    setOnClickListener { onClick() }
+                }
+            }
+
+            val copyBtn = createButton("Copy", colors.bodyText) {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(
+                    android.content.ClipData.newPlainText("Prompt AI screen context", text)
+                )
+                showToast("Copied")
+            }
+            val closeBtn = createButton("Close", colors.accent) { hidePreviewDialog() }
+
+            btnRow.addView(copyBtn)
+            btnRow.addView(closeBtn)
+            card.addView(btnRow)
+
+            previewView = FrameLayout(context)
+            previewView?.addView(card)
+
+            val rootParams = WindowManager.LayoutParams(
+                (context.resources.displayMetrics.widthPixels * overlayWidthFraction).toInt(),
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.CENTER
+            }
+
+            try {
+                windowManager?.addView(previewView, rootParams)
+            } catch (e: Exception) {}
+        }
+    }
     
     private var snippetSelectionView: FrameLayout? = null
     private var currentSnippetTrigger: String? = null

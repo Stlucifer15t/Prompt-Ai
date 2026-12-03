@@ -18,7 +18,18 @@ import com.typeassist.app.utils.ScreenTextExtractor
  */
 class ScreenContextReader(private val service: AccessibilityService) {
 
-    fun readScreenContext(config: AppConfig): String? {
+    /**
+     * Reads the visible text of the screen the user is looking at and turns it into the context sent to
+     * the model. Only ever called for an explicit screen command; nothing here runs in the background.
+     *
+     * [inputTop] is the screen Y of the user's input field, when it is known: everything at or
+     * below it is the field, the keyboard and the suggestion strip, so the node budget is spent on
+     * the conversation above instead.
+     *
+     * The walking happens on the accessibility tree; every decision about what counts as usable text
+     * and how it is ordered is in [ScreenTextExtractor], which is unit tested.
+     */
+    fun readScreenContext(config: AppConfig, inputTop: Int? = null): String? {
         val root = service.rootInActiveWindow ?: return null
         val ownPackage = service.packageName
         val blocks = mutableListOf<ScreenTextBlock>()
@@ -34,7 +45,10 @@ class ScreenContextReader(private val service: AccessibilityService) {
         return ScreenTextExtractor.extract(
             blocks = blocks,
             screenWidth = screenWidth,
-            options = ScreenContextOptions(chatLabels = config.screenContextChatLabels)
+            options = ScreenContextOptions(
+                chatLabels = config.screenContextChatLabels,
+                maxBottom = inputTop
+            )
         )
     }
 
