@@ -8,12 +8,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
@@ -261,23 +264,32 @@ fun CommandsScreen(
                 onClose = { editorOpen = false }
             )
             Spacer(Modifier.height(Spacing.lg))
-            AppTextField(
-                value = draftPattern,
-                onValueChange = { draftPattern = it },
-                label = if (inlineMode) "Pattern" else "Trigger",
-                placeholder = if (inlineMode) "(.ta:%)" else ".ta",
-                supporting = if (inlineMode) "Use % where your text should be inserted." else null,
-                monospace = true
-            )
-            Spacer(Modifier.height(Spacing.md))
-            AppTextField(
-                value = draftPrompt,
-                onValueChange = { draftPrompt = it },
-                label = "Instruction for the AI",
-                placeholder = "Rewrite this so it sounds professional",
-                singleLine = false,
-                minLines = 4
-            )
+            // The body scrolls and is height-bounded; Save/Cancel stay pinned below it, so a
+            // long instruction can never push the buttons off the sheet.
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .heightIn(max = 400.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                AppTextField(
+                    value = draftPattern,
+                    onValueChange = { draftPattern = it },
+                    label = if (inlineMode) "Pattern" else "Trigger",
+                    placeholder = if (inlineMode) "(.ta:%)" else ".ta",
+                    supporting = if (inlineMode) "Use % where your text should be inserted." else null,
+                    monospace = true
+                )
+                Spacer(Modifier.height(Spacing.md))
+                AppTextField(
+                    value = draftPrompt,
+                    onValueChange = { draftPrompt = it },
+                    label = "Instruction for the AI",
+                    placeholder = "Rewrite this so it sounds professional",
+                    singleLine = false,
+                    minLines = 4
+                )
+            }
             SheetActions {
                 PrimaryButton(
                     text = "Save",
