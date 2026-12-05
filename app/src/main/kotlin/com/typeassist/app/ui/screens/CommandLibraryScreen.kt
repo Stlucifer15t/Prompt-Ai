@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -174,6 +177,13 @@ fun CommandLibraryScreen(
                 onClose = { detail = null }
             )
             Spacer(Modifier.height(Spacing.lg))
+            // Scrollable, bounded body; the actions stay pinned below so nothing pushes them off.
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .heightIn(max = 400.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = if (template.isInline) "Inline trigger" else "Trigger",
@@ -196,6 +206,7 @@ fun CommandLibraryScreen(
                 fontFamily = MonoFamily,
                 color = MaterialTheme.colorScheme.onSurface
             )
+            }
             SheetActions {
                 PrimaryButton(
                     text = "Add to my commands",
