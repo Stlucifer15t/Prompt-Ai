@@ -1,5 +1,6 @@
 package com.typeassist.app.ui.screens
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,6 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.typeassist.app.data.AppConfig
@@ -336,6 +338,7 @@ fun CommandsScreen(
 }
 
 /** One command as its own card: the trigger as a chip, the prompt as a muted preview line. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun CommandCard(
     pattern: String,
@@ -344,7 +347,23 @@ private fun CommandCard(
     onClick: () -> Unit,
     onDelete: () -> Unit
 ) {
-    AppCard(tone = CardTone.Surface, onClick = onClick) {
+    val context = LocalContext.current
+    // A tap edits; a long press copies the command, since the card's clickable area would
+    // otherwise swallow the gesture and the text cannot be selected.
+    fun copyCommand() {
+        val text = if (prompt.isBlank()) pattern else "$pattern $prompt"
+        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+            as? android.content.ClipboardManager
+        clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Prompt AI command", text))
+        android.widget.Toast.makeText(context, "Command copied", android.widget.Toast.LENGTH_SHORT).show()
+    }
+    AppCard(
+        tone = CardTone.Surface,
+        modifier = Modifier.combinedClickable(
+            onClick = onClick,
+            onLongClick = { copyCommand() }
+        )
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             MonoChip(
                 text = pattern,
