@@ -10,7 +10,9 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
@@ -18,6 +20,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
@@ -81,6 +84,11 @@ private fun darkExtras(ramp: AccentRamp) = AppExtraColors(
 private val LocalAppExtraColors = staticCompositionLocalOf {
     darkExtras(AccentPresets.forId(null).ramp)
 }
+
+private val LocalVisualStyle = staticCompositionLocalOf { VisualStyle.Graphite }
+
+val MaterialTheme.visualStyle: VisualStyle
+    @Composable @ReadOnlyComposable get() = LocalVisualStyle.current
 
 private fun lightScheme(surfaces: SurfacePalette, ramp: AccentRamp): ColorScheme = lightColorScheme(
     primary = Color(ramp.c700),
@@ -305,6 +313,22 @@ val AppTypography = Typography(
  */
 val MonoFamily: FontFamily = AppFontFamily
 
+private val SoftTypography = AppTypography.copy(
+    headlineSmall = AppTypography.headlineLarge.copy(fontWeight = FontWeight.Bold),
+    titleLarge = AppTypography.headlineSmall,
+    titleSmall = AppTypography.titleMedium.copy(fontSize = 16.sp, lineHeight = 24.sp),
+    bodyMedium = AppTypography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp),
+    bodySmall = AppTypography.bodyMedium.copy(lineHeight = 22.sp)
+)
+
+private val SharpTypography = AppTypography.copy(
+    headlineSmall = AppTypography.headlineSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp),
+    titleLarge = AppTypography.titleLarge.copy(fontWeight = FontWeight.Bold),
+    titleSmall = AppTypography.titleSmall.copy(fontWeight = FontWeight.Bold),
+    bodySmall = AppTypography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
+    labelMedium = AppTypography.labelMedium.copy(fontWeight = FontWeight.Bold)
+)
+
 /**
  * ============================== SHAPE ==============================
  *
@@ -340,18 +364,20 @@ object Spacing {
     val xxxl = 32.dp
 
     /** Horizontal screen padding. */
-    val screen = 16.dp
+    val screen: Dp @Composable @ReadOnlyComposable get() = LocalVisualStyle.current.screenInset.dp
+
+    val listGap: Dp @Composable @ReadOnlyComposable get() = LocalVisualStyle.current.listGap.dp
 
     /** Vertical gap between two distinct groups of content. */
     val groupGap = 20.dp
 
     /** Inner padding of a card or panel. */
-    val card = 14.dp
+    val card: Dp @Composable @ReadOnlyComposable get() = LocalVisualStyle.current.cardInset.dp
 
     /** Left inset for a grouped row. */
-    val rowStart = 14.dp
-    val rowEnd = 14.dp
-    val rowVertical = 12.dp
+    val rowStart: Dp @Composable @ReadOnlyComposable get() = card
+    val rowEnd: Dp @Composable @ReadOnlyComposable get() = card
+    val rowVertical: Dp @Composable @ReadOnlyComposable get() = LocalVisualStyle.current.rowPadding.dp
 }
 
 object Sizes {
@@ -379,8 +405,14 @@ fun AppTheme(
     val resolvedMode = ThemePalettes.resolveMode(themeMode, systemDark)
     val darkTheme = resolvedMode != AppThemeMode.LIGHT
     val ramp = AccentPresets.forId(accentPreset).ramp
-    val colorScheme = appColorScheme(resolvedMode, ramp)
-    val extras = appExtraColors(resolvedMode, ramp)
+    val colorScheme = remember(resolvedMode, ramp) { appColorScheme(resolvedMode, ramp) }
+    val extras = remember(resolvedMode, ramp) { appExtraColors(resolvedMode, ramp) }
+    val style = VisualStyles.forId(visualStyle)
+    val typography = when (style) {
+        VisualStyle.Graphite -> AppTypography
+        VisualStyle.Soft -> SoftTypography
+        VisualStyle.Sharp -> SharpTypography
+    }
     val view = LocalView.current
 
     if (!view.isInEditMode) {
@@ -395,11 +427,11 @@ fun AppTheme(
         }
     }
 
-    CompositionLocalProvider(LocalAppExtraColors provides extras) {
+    CompositionLocalProvider(LocalAppExtraColors provides extras, LocalVisualStyle provides style) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = AppTypography,
-            shapes = appShapes(VisualStyles.forId(visualStyle)),
+            typography = typography,
+            shapes = remember(style) { appShapes(style) },
             content = content
         )
     }

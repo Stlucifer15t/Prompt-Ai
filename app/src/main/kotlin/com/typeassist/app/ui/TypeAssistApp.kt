@@ -1,53 +1,27 @@
 package com.typeassist.app.ui
 
 import android.content.Context
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.BookmarkBorder
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -63,8 +37,9 @@ import com.typeassist.app.data.Secrets
 import com.typeassist.app.data.createDefaultConfig
 import com.typeassist.app.data.mergeDuplicateProfiles
 import com.typeassist.app.data.model.GitHubRelease
-import com.typeassist.app.ui.components.hairlineColor
-import com.typeassist.app.ui.VisualStyles
+import com.typeassist.app.ui.components.AppBottomBar
+import com.typeassist.app.ui.components.MainTab
+import com.typeassist.app.ui.components.WorkspaceTabs
 import com.typeassist.app.ui.screens.AppearanceSettingsScreen
 import com.typeassist.app.ui.screens.BackupScreen
 import com.typeassist.app.ui.screens.BehaviourSettingsScreen
@@ -89,7 +64,7 @@ import okhttp3.OkHttpClient
 /**
  * ============================== NAVIGATION ==============================
  *
- * Five destinations sit in the bottom bar - Home, Commands, Snippets, History, Settings - because
+ * Five destinations sit in the main navigation - Home, Commands, Snippets, History, Settings - because
  * those are the places people come back to. Everything else is one tap away and never more than two
  * levels deep: the command gallery opens from Commands, backup/test/guide/tips open from Home, and
  * each Settings area opens from the Settings hub. Every screen below a tab has a back arrow, and
@@ -100,23 +75,6 @@ import okhttp3.OkHttpClient
  * sub-screens push onto the stack; the system back button pops it - including state restoration
  * after process death.
  */
-private data class AppDestination(
-    val route: String,
-    val label: String,
-    val icon: ImageVector
-)
-
-private val TAB_DESTINATIONS = listOf(
-    AppDestination("home", "Home", Icons.Default.Home),
-    AppDestination("commands", "Commands", Icons.Default.Bolt),
-    AppDestination("snippets", "Snippets", Icons.Default.BookmarkBorder),
-    AppDestination("history", "History", Icons.Default.Schedule),
-    AppDestination("settings", "Settings", Icons.Default.Settings)
-)
-
-/** A tab the bottom bar knows about, i.e. a top-level screen. */
-private fun isTab(route: String?): Boolean = TAB_DESTINATIONS.any { it.route == route }
-
 /**
  * Brings a config up to the current shape: applies pending migrations, drops duplicate saved
  * profiles (one row per endpoint + key) and duplicate model history entries.
@@ -129,100 +87,6 @@ private fun cleanConfig(config: AppConfig): AppConfig {
         if (sanitizedPreferences == migrated.modelPreferences) migrated
         else migrated.copy(modelPreferences = sanitizedPreferences)
     return mergeDuplicateProfiles(withPreferences)
-}
-
-/**
- * The app's only bottom bar: a raised sheet with rounded top corners that floats above the canvas.
- * The selected tab gets a lime pill behind its icon and a SemiBold label; every colour change is
- * animated so switching tabs reads as one continuous surface, not a repaint.
- */
-@Composable
-private fun AppBottomBar(
-    currentRoute: String,
-    heroRadius: androidx.compose.ui.unit.Dp,
-    onSelect: (String) -> Unit
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(topStart = heroRadius, topEnd = heroRadius),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(Sizes.hairline, hairlineColor()),
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = Spacing.sm, vertical = Spacing.sm)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TAB_DESTINATIONS.forEach { destination ->
-                    val selected = destination.route == currentRoute
-                    val iconTint by animateColorAsState(
-                        targetValue = if (selected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        animationSpec = tween(180),
-                        label = "tabIcon"
-                    )
-                    val labelTint by animateColorAsState(
-                        targetValue = if (selected) MaterialTheme.colorScheme.onSurface
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        animationSpec = tween(180),
-                        label = "tabLabel"
-                    )
-                    val pillTint by animateColorAsState(
-                        targetValue = if (selected) MaterialTheme.extra.accentSoft
-                        else Color.Transparent,
-                        animationSpec = tween(180),
-                        label = "tabPill"
-                    )
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(MaterialTheme.shapes.medium)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) { onSelect(destination.route) }
-                            .padding(vertical = Spacing.xs),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(
-                                modifier = Modifier
-                                    .size(width = 48.dp, height = 30.dp)
-                                    .clip(RoundedCornerShape(15.dp))
-                                    .background(pillTint),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = destination.icon,
-                                    contentDescription = destination.label,
-                                    tint = iconTint,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                text = destination.label,
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = if (selected) FontWeight.SemiBold
-                                    else FontWeight.Medium
-                                ),
-                                color = labelTint,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -311,7 +175,8 @@ fun TypeAssistApp(
     // Observe the current route so the bottom bar knows which tab to highlight.
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val showBottomBar = isTab(currentRoute)
+    val tab = MainTab.entries.firstOrNull { it.route == currentRoute }
+    val topNavigation = MaterialTheme.visualStyle == VisualStyle.Sharp
 
     // Tab navigation replaces the stack: tapping a tab always lands on that tab's root,
     // and the tab's own state (scroll position, selected list) is kept across switches.
@@ -331,12 +196,13 @@ fun TypeAssistApp(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            if (tab != null && topNavigation) WorkspaceTabs(tab, ::navigateToTab)
+        },
         bottomBar = {
-            if (showBottomBar) {
-                AppBottomBar(
-                    currentRoute = currentRoute ?: "home",
-                    heroRadius = VisualStyles.forId(visualStyle).hero.dp
-                ) { navigateToTab(it) }
+            if (tab != null) {
+                if (topNavigation) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                else AppBottomBar(tab, ::navigateToTab)
             }
         }
     ) { contentPadding ->
@@ -345,7 +211,8 @@ fun TypeAssistApp(
             startDestination = startDestination,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(contentPadding),
+                .padding(contentPadding)
+                .consumeWindowInsets(contentPadding),
             enterTransition = {
                 fadeIn(animationSpec = tween(170)) +
                     slideInHorizontally(animationSpec = tween(200)) { it / 28 }
@@ -444,6 +311,7 @@ fun TypeAssistApp(
                     onSave = { saveConfig(it) },
                     themeMode = themeMode,
                     onThemeModeChange = onThemeModeChange,
+                    onVisualStyleChange = onVisualStyleChange,
                     onBack = { navController.popBackStack() }
                 )
             }

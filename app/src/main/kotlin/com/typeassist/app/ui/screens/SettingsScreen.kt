@@ -77,6 +77,7 @@ import com.typeassist.app.ui.Sizes
 import com.typeassist.app.ui.Spacing
 import com.typeassist.app.ui.ThemePalettes
 import com.typeassist.app.ui.VisualStyles
+import com.typeassist.app.ui.components.VisualStylePicker
 import com.typeassist.app.data.LoadingIndicatorStyle
 import com.typeassist.app.ui.components.AppSheet
 import com.typeassist.app.ui.components.ChoiceRow
@@ -198,6 +199,12 @@ private fun settingsSearchEntries(): List<SettingsSearchEntry> = listOf(
         "settings/behaviour"
     ),
     // Appearance
+    SettingsSearchEntry(
+        "Visual style",
+        VisualStyles.ALL.joinToString(" / ") { it.label },
+        2,
+        "settings/appearance"
+    ),
     SettingsSearchEntry(
         "Theme",
         "Light, dark or AMOLED black.",
@@ -416,7 +423,7 @@ private fun SettingsTabPageList(
             top = Spacing.sm,
             bottom = Spacing.xxxl
         ),
-        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Spacing.listGap),
         content = content
     )
 }
@@ -578,6 +585,7 @@ private fun AppearanceTabPage(
         LoadingIndicatorStyle.styleIdOf(config.loadingIndicatorStyle)
     )
     SettingsTabPageList {
+        item(key = "visual-style") { VisualStylePicker(VisualStyles.forId(visualStyle), onVisualStyleChange) }
         item {
             AppCard {
                 SectionHeader(
@@ -594,20 +602,6 @@ private fun AppearanceTabPage(
                             onClick = { onThemeModeChange(swatch.mode) }
                         )
                     }
-                }
-            }
-        }
-        item {
-            GroupCard(title = "Visual style", description = "How the app is drawn, not what it does.") {
-                VisualStyles.ALL.forEachIndexed { index, style ->
-                    ChoiceRow(
-                        title = style.label,
-                        description = style.description,
-                        selected = style.id == VisualStyles.sanitize(visualStyle),
-                        useRadio = false,
-                        onSelect = { onVisualStyleChange(style.id) }
-                    )
-                    if (index != VisualStyles.ALL.lastIndex) RowDivider()
                 }
             }
         }

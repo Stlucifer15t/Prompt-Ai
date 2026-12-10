@@ -36,8 +36,9 @@ import androidx.compose.ui.unit.dp
 import com.typeassist.app.data.DataExporter
 import com.typeassist.app.data.HistoryManager
 import com.typeassist.app.data.HistoryStore
-import com.typeassist.app.ui.MonoFamily
 import com.typeassist.app.ui.Spacing
+import com.typeassist.app.ui.VisualStyle
+import com.typeassist.app.ui.visualStyle
 import com.typeassist.app.ui.components.AppScaffold
 import com.typeassist.app.ui.components.AppTopBar
 import com.typeassist.app.ui.components.ConfirmDialog
@@ -134,7 +135,7 @@ fun HistoryScreen(
                         top = Spacing.xs,
                         bottom = Spacing.xxxl
                     ),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.md)
+                    verticalArrangement = Arrangement.spacedBy(Spacing.listGap)
                 ) {
                     item {
                         ScreenIntro(
@@ -219,26 +220,37 @@ private fun HistoryRow(
     text: String,
     onCopy: () -> Unit
 ) {
+    val style = MaterialTheme.visualStyle
+    val timestamp: @Composable () -> Unit = {
+        Text(time, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    val copyButton: @Composable () -> Unit = {
+        IconButton(onClick = onCopy) {
+            Icon(Icons.Default.ContentCopy, contentDescription = "Copy text",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    if (style == VisualStyle.Sharp) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = Spacing.rowStart, end = Spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+        ) {
+            timestamp()
+            Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 6)
+            copyButton()
+        }
+        return
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = Spacing.rowStart, end = Spacing.xs, top = Spacing.md, bottom = Spacing.md)
+            .padding(start = Spacing.rowStart, end = Spacing.xs, top = Spacing.rowVertical, bottom = Spacing.rowVertical)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = time,
-                style = MaterialTheme.typography.labelSmall,
-                fontFamily = MonoFamily,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            timestamp()
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = onCopy) {
-                Icon(
-                    imageVector = Icons.Default.ContentCopy,
-                    contentDescription = "Copy text",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            copyButton()
         }
         Spacer(Modifier.height(Spacing.xxs))
         Text(

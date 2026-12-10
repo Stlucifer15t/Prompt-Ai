@@ -34,7 +34,9 @@ import androidx.compose.ui.unit.dp
 import com.typeassist.app.ui.MonoFamily
 import com.typeassist.app.ui.Sizes
 import com.typeassist.app.ui.Spacing
+import com.typeassist.app.ui.VisualStyle
 import com.typeassist.app.ui.extra
+import com.typeassist.app.ui.visualStyle
 
 /**
  * ============================== ROWS ==============================
@@ -52,10 +54,11 @@ import com.typeassist.app.ui.extra
 @Composable
 private fun RowLeading(icon: ImageVector?, tint: androidx.compose.ui.graphics.Color?) {
     if (icon == null) return
+    val soft = MaterialTheme.visualStyle == VisualStyle.Soft
     Box(
         modifier = Modifier
-            .size(36.dp)
-            .clip(MaterialTheme.shapes.small)
+            .size(if (soft) 40.dp else 36.dp)
+            .clip(if (soft) androidx.compose.foundation.shape.CircleShape else MaterialTheme.shapes.small)
             .background(MaterialTheme.extra.accentSoft),
         contentAlignment = Alignment.Center
     ) {
@@ -63,7 +66,7 @@ private fun RowLeading(icon: ImageVector?, tint: androidx.compose.ui.graphics.Co
             imageVector = icon,
             contentDescription = null,
             tint = tint ?: MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(18.dp)
+            modifier = Modifier.size(Sizes.icon)
         )
     }
     Spacer(Modifier.width(Spacing.md))
