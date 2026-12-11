@@ -6,10 +6,11 @@ import android.view.ActionMode
 import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -18,7 +19,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.InlineCommand
@@ -87,14 +90,16 @@ class CommandEditorClipboardTest {
     fun inlinePatternPastesOverTheSelectionAndCancelDiscardsIt() {
         showCommands()
         ui.onNodeWithText("Inline").performClick()
-        // The middle of the merged card can land on its separate Delete button. Tap the trigger.
-        ui.onNodeWithText("(rewrite:%)", useUnmergedTree = true).performScrollTo().performTouchInput { click() }
+        // Open the editor through the card's click action; the gesture under test is inside the field.
+        ui.onNode(hasClickAction() and hasText("(rewrite:%)")).performSemanticsAction(SemanticsActions.OnClick)
         ui.onNodeWithText("Edit command").assertIsDisplayed()
         observeEditorMenu()
         val pattern = field("(rewrite:%)")
         ui.runOnIdle { clipboard.setPrimaryClip(ClipData.newPlainText("Test pattern", "(new:%)")) }
 
-        longPress(pattern)
+        // Aim for the single-line input, between the floating label and the supporting text.
+        longPress(pattern, fromTop = 36.dp)
+        assertTrue("Expected a selection in the inline pattern", selectedText(pattern).isNotBlank())
         choose(android.R.string.selectAll)
         assertEquals("(rewrite:%)", selectedText(pattern))
         choose(android.R.string.paste)
@@ -148,8 +153,8 @@ class CommandEditorClipboardTest {
 
     private fun field(label: String) = ui.onNode(hasSetTextAction() and hasText(label))
 
-    private fun longPress(field: SemanticsNodeInteraction) {
-        field.performScrollTo().performTouchInput { longClick(Offset(32.dp.toPx(), 32.dp.toPx())) }
+    private fun longPress(field: SemanticsNodeInteraction, fromTop: Dp = 32.dp) {
+        field.performScrollTo().performTouchInput { longClick(Offset(32.dp.toPx(), fromTop.toPx())) }
     }
 
     private fun choose(titleId: Int) = ui.runOnIdle {
