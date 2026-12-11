@@ -13,20 +13,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.TextToolbar
 import androidx.compose.ui.platform.TextToolbarStatus
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.getSelectedText
 import com.typeassist.app.ui.Sizes
 
-/** The sheet hosts its own menu; the text field still owns selection and clipboard edits. */
+/** The sheet hosts its own menu. This also receives requests made at a caret with no selection. */
 internal class SheetTextToolbar : TextToolbar {
-    // Layout can refresh the callbacks without changing the visible menu.
-    private var callbacks = emptyMap<Int, () -> Unit>()
-    var actions by mutableStateOf(emptyList<Int>())
+    var requested by mutableStateOf(false)
         private set
 
     override val status: TextToolbarStatus
-        get() = if (callbacks.isEmpty()) TextToolbarStatus.Hidden else TextToolbarStatus.Shown
+        get() = if (requested) TextToolbarStatus.Shown else TextToolbarStatus.Hidden
 
     override fun showMenu(
         rect: Rect,
@@ -35,30 +37,42 @@ internal class SheetTextToolbar : TextToolbar {
         onCutRequested: (() -> Unit)?,
         onSelectAllRequested: (() -> Unit)?
     ) {
-        callbacks = buildMap {
-            onCutRequested?.let { put(android.R.string.cut, it) }
-            onCopyRequested?.let { put(android.R.string.copy, it) }
-            onPasteRequested?.let { put(android.R.string.paste, it) }
-            onSelectAllRequested?.let { put(android.R.string.selectAll, it) }
-        }
-        actions = callbacks.keys.toList()
+        requested = onCopyRequested != null || onPasteRequested != null ||
+            onCutRequested != null || onSelectAllRequested != null
     }
 
     override fun hide() {
-        callbacks = emptyMap()
-        actions = emptyList()
-    }
-
-    fun perform(action: Int) {
-        callbacks[action]?.invoke()
+        requested = false
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun SheetTextActions(toolbar: SheetTextToolbar, modifier: Modifier = Modifier) {
-    val actions = toolbar.actions
-    if (actions.isEmpty()) return
+internal fun SheetTextActions(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    toolbar: SheetTextToolbar,
+    modifier: Modifier = Modifier
+) {
+    val selection = value.selection
+    val hasSelection = !selection.collapsed
+    // A focused field can retain its selection even after the sheet window dismisses the toolbar.
+    if (!hasSelection && !toolbar.requested) return
+
+    val clipboard = LocalClipboardManager.current
+    val canPaste = clipboard.hasText()
+    val canSelectAll = selection.length < value.text.length
+    if (!hasSelection && !canPaste && !canSelectAll) return
+
+    fun replaceSelection(text: String) {
+        onValueChange(
+            TextFieldValue(
+                text = value.text.replaceRange(selection.min, selection.max, text),
+                selection = TextRange(selection.min + text.length)
+            )
+        )
+        toolbar.hide()
+    }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -66,13 +80,36 @@ internal fun SheetTextActions(toolbar: SheetTextToolbar, modifier: Modifier = Mo
         color = MaterialTheme.colorScheme.surfaceContainer
     ) {
         FlowRow(horizontalArrangement = Arrangement.Center) {
-            actions.forEach { action ->
-                GhostButton(
-                    text = stringResource(action),
-                    onClick = { toolbar.perform(action) },
-                    modifier = Modifier.heightIn(min = Sizes.touchTarget)
-                )
+            if (hasSelection) {
+                TextAction(android.R.string.cut) {
+                    clipboard.setText(value.getSelectedText())
+                    replaceSelection("")
+                }
+                TextAction(android.R.string.copy) {
+                    clipboard.setText(value.getSelectedText())
+                    onValueChange(value.copy(selection = TextRange(selection.max)))
+                    toolbar.hide()
+                }
+            }
+            if (canPaste) {
+                TextAction(android.R.string.paste) {
+                    clipboard.getText()?.text?.let(::replaceSelection)
+                }
+            }
+            if (canSelectAll) {
+                TextAction(android.R.string.selectAll) {
+                    onValueChange(value.copy(selection = TextRange(0, value.text.length)))
+                }
             }
         }
     }
+}
+
+@Composable
+private fun TextAction(label: Int, onClick: () -> Unit) {
+    GhostButton(
+        text = stringResource(label),
+        onClick = onClick,
+        modifier = Modifier.heightIn(min = Sizes.touchTarget)
+    )
 }

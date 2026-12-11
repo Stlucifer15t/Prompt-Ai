@@ -133,7 +133,7 @@ class CommandEditorClipboardTest {
     }
 
     private fun choose(titleId: Int) {
-        ui.onNodeWithText(ui.activity.getString(titleId)).assertIsDisplayed().performClick()
+        ui.onNodeWithText(ui.activity.getString(titleId)).assertExists().assertIsDisplayed().performClick()
     }
 
     private fun clipboardText() = ui.runOnIdle { clipboard.primaryClip?.getItemAt(0)?.text?.toString() }

@@ -33,8 +33,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalTextToolbar
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.InlineCommand
@@ -78,8 +80,8 @@ fun CommandsScreen(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var editorOpen by remember { mutableStateOf(false) }
     var editingPattern by remember { mutableStateOf<String?>(null) }
-    var draftPattern by remember { mutableStateOf("") }
-    var draftPrompt by remember { mutableStateOf("") }
+    var draftPattern by remember { mutableStateOf(TextFieldValue()) }
+    var draftPrompt by remember { mutableStateOf(TextFieldValue()) }
     var pendingDelete by remember { mutableStateOf<Trigger?>(null) }
     var pendingDeleteInline by remember { mutableStateOf<InlineCommand?>(null) }
 
@@ -95,26 +97,28 @@ fun CommandsScreen(
     val inlineMode = selectedTab == 1
 
     fun openEditor(pattern: String, prompt: String, original: String?) {
-        draftPattern = pattern
-        draftPrompt = prompt
+        draftPattern = TextFieldValue(pattern)
+        draftPrompt = TextFieldValue(prompt)
         editingPattern = original
         editorOpen = true
     }
 
     fun commitDraft() {
-        if (draftPattern.isBlank() || draftPrompt.isBlank()) return
+        val pattern = draftPattern.text
+        val prompt = draftPrompt.text
+        if (pattern.isBlank() || prompt.isBlank()) return
         if (inlineMode) {
             val updated = inlineCommands.toMutableList().apply {
                 editingPattern?.let { original -> removeIf { it.pattern == original } }
-                removeIf { it.pattern == draftPattern }
-                add(InlineCommand(draftPattern.trim(), draftPrompt.trim()))
+                removeIf { it.pattern == pattern }
+                add(InlineCommand(pattern.trim(), prompt.trim()))
             }
             onSave(config.copy(inlineCommands = updated))
         } else {
             val updated = triggers.toMutableList().apply {
                 editingPattern?.let { original -> removeIf { it.pattern == original } }
-                removeIf { it.pattern == draftPattern }
-                add(Trigger(draftPattern.trim(), draftPrompt.trim()))
+                removeIf { it.pattern == pattern }
+                add(Trigger(pattern.trim(), prompt.trim()))
             }
             onSave(config.copy(triggers = updated))
         }
@@ -251,6 +255,18 @@ fun CommandsScreen(
 
     if (editorOpen) {
         val textToolbar = remember { SheetTextToolbar() }
+        var focusedField by remember { mutableStateOf<CommandField?>(null) }
+
+        fun trackFocus(field: CommandField): Modifier = Modifier.onFocusChanged { focus ->
+            if (focus.isFocused && focusedField != field) {
+                textToolbar.hide()
+                focusedField = field
+            } else if (!focus.isFocused && focusedField == field) {
+                textToolbar.hide()
+                focusedField = null
+            }
+        }
+
         AppSheet(onDismissRequest = { editorOpen = false }) {
             SheetHeader(
                 title = if (editingPattern == null) "New command" else "Edit command",
@@ -274,15 +290,16 @@ fun CommandsScreen(
                     AppTextField(
                         value = draftPattern,
                         onValueChange = { draftPattern = it },
+                        modifier = trackFocus(CommandField.Pattern),
                         label = if (inlineMode) "Pattern" else "Trigger",
                         placeholder = if (inlineMode) "(.ta:%)" else ".ta",
-                        supporting = if (inlineMode) "Use % where your text should be inserted." else null,
-                        monospace = true
+                        supporting = if (inlineMode) "Use % where your text should be inserted." else null
                     )
                     Spacer(Modifier.height(Spacing.md))
                     AppTextField(
                         value = draftPrompt,
                         onValueChange = { draftPrompt = it },
+                        modifier = trackFocus(CommandField.Instruction),
                         label = "Instruction for the AI",
                         placeholder = "Rewrite this so it sounds professional",
                         singleLine = false,
@@ -290,13 +307,18 @@ fun CommandsScreen(
                     )
                 }
             }
-            SheetTextActions(textToolbar, modifier = Modifier.padding(top = Spacing.sm))
+            val menuModifier = Modifier.padding(top = Spacing.sm)
+            when (focusedField) {
+                CommandField.Pattern -> SheetTextActions(draftPattern, { draftPattern = it }, textToolbar, menuModifier)
+                CommandField.Instruction -> SheetTextActions(draftPrompt, { draftPrompt = it }, textToolbar, menuModifier)
+                null -> Unit
+            }
             SheetActions {
                 PrimaryButton(
                     text = "Save",
                     onClick = { commitDraft() },
                     modifier = Modifier.weight(1f),
-                    enabled = draftPattern.isNotBlank() && draftPrompt.isNotBlank()
+                    enabled = draftPattern.text.isNotBlank() && draftPrompt.text.isNotBlank()
                 )
                 GhostButton(text = "Cancel", onClick = { editorOpen = false })
             }
@@ -335,6 +357,8 @@ fun CommandsScreen(
         )
     }
 }
+
+private enum class CommandField { Pattern, Instruction }
 
 /** One command as its own card: the trigger as a chip, the prompt as a muted preview line. */
 @Composable
