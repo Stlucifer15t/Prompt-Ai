@@ -50,7 +50,7 @@ class CommandEditorClipboardTest {
         inlineCommands = mutableListOf(InlineCommand("(rewrite:%)", instruction))
     )
     private var saved: AppConfig? = null
-    private var editMode: ActionMode? = null
+    @Volatile private var editMode: ActionMode? = null
     private val clipboard get() = requireNotNull(ui.activity.getSystemService(ClipboardManager::class.java))
 
     @Test
@@ -157,11 +157,14 @@ class CommandEditorClipboardTest {
         field.performScrollTo().performTouchInput { longClick(Offset(32.dp.toPx(), fromTop.toPx())) }
     }
 
-    private fun choose(titleId: Int) = ui.runOnIdle {
+    private fun choose(titleId: Int) {
         val title = ui.activity.getString(titleId)
-        val menu = checkNotNull(editMode) { "Android did not open the floating edit menu for $title" }.menu
-        val item = (0 until menu.size()).map(menu::getItem).single { it.title.toString() == title }
-        assertTrue(menu.performIdentifierAction(item.itemId, 0))
+        ui.waitUntil("Android opens the floating text menu for $title", timeoutMillis = 5_000) { editMode != null }
+        ui.runOnIdle {
+            val menu = checkNotNull(editMode).menu
+            val item = (0 until menu.size()).map(menu::getItem).single { it.title.toString() == title }
+            assertTrue(menu.performIdentifierAction(item.itemId, 0))
+        }
     }
 
     private fun clipboardText() = ui.runOnIdle { clipboard.primaryClip?.getItemAt(0)?.text?.toString() }

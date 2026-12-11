@@ -18,6 +18,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
@@ -283,23 +285,59 @@ fun AppTextField(
         singleLine = singleLine,
         minLines = if (singleLine) 1 else minLines,
         shape = MaterialTheme.shapes.medium,
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surface,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-            errorContainerColor = MaterialTheme.colorScheme.surface,
-            focusedBorderColor = MaterialTheme.colorScheme.primary,
-            unfocusedBorderColor = MaterialTheme.extra.hairline,
-            disabledBorderColor = MaterialTheme.extra.hairline,
-            errorBorderColor = MaterialTheme.colorScheme.error,
-            focusedLabelColor = MaterialTheme.colorScheme.primary,
-            unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            cursorColor = MaterialTheme.colorScheme.primary,
-            focusedTextColor = MaterialTheme.colorScheme.onSurface,
-            unfocusedTextColor = MaterialTheme.colorScheme.onSurface
-        )
+        colors = appTextFieldColors()
     )
 }
+
+/** Use the state-based input for editors that need to preserve selection across text actions. */
+@Composable
+internal fun AppTextField(
+    state: TextFieldState,
+    label: String,
+    placeholder: String,
+    supporting: String? = null,
+    lineLimits: TextFieldLineLimits = TextFieldLineLimits.SingleLine
+) {
+    val supportingContent: (@Composable () -> Unit)? = if (supporting != null) {
+        { Text(supporting, style = MaterialTheme.typography.bodySmall) }
+    } else {
+        null
+    }
+    OutlinedTextField(
+        state = state,
+        modifier = Modifier.fillMaxWidth(),
+        textStyle = MaterialTheme.typography.bodyLarge,
+        label = { Text(label, style = MaterialTheme.typography.bodyMedium) },
+        placeholder = {
+            Text(
+                placeholder,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+            )
+        },
+        supportingText = supportingContent,
+        lineLimits = lineLimits,
+        shape = MaterialTheme.shapes.medium,
+        colors = appTextFieldColors()
+    )
+}
+
+@Composable
+private fun appTextFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedContainerColor = MaterialTheme.colorScheme.surface,
+    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+    errorContainerColor = MaterialTheme.colorScheme.surface,
+    focusedBorderColor = MaterialTheme.colorScheme.primary,
+    unfocusedBorderColor = MaterialTheme.extra.hairline,
+    disabledBorderColor = MaterialTheme.extra.hairline,
+    errorBorderColor = MaterialTheme.colorScheme.error,
+    focusedLabelColor = MaterialTheme.colorScheme.primary,
+    unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    cursorColor = MaterialTheme.colorScheme.primary,
+    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+    unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+)
 
 /** Search field: leading glyph, clear affordance, no label. */
 @Composable

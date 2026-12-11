@@ -14,6 +14,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -74,8 +77,8 @@ fun CommandsScreen(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var editorOpen by remember { mutableStateOf(false) }
     var editingPattern by remember { mutableStateOf<String?>(null) }
-    var draftPattern by remember { mutableStateOf("") }
-    var draftPrompt by remember { mutableStateOf("") }
+    val draftPattern = remember { TextFieldState() }
+    val draftPrompt = remember { TextFieldState() }
     var pendingDelete by remember { mutableStateOf<Trigger?>(null) }
     var pendingDeleteInline by remember { mutableStateOf<InlineCommand?>(null) }
 
@@ -91,26 +94,28 @@ fun CommandsScreen(
     val inlineMode = selectedTab == 1
 
     fun openEditor(pattern: String, prompt: String, original: String?) {
-        draftPattern = pattern
-        draftPrompt = prompt
+        draftPattern.setTextAndPlaceCursorAtEnd(pattern)
+        draftPrompt.setTextAndPlaceCursorAtEnd(prompt)
         editingPattern = original
         editorOpen = true
     }
 
     fun commitDraft() {
-        if (draftPattern.isBlank() || draftPrompt.isBlank()) return
+        val pattern = draftPattern.text.toString()
+        val prompt = draftPrompt.text.toString()
+        if (pattern.isBlank() || prompt.isBlank()) return
         if (inlineMode) {
             val updated = inlineCommands.toMutableList().apply {
                 editingPattern?.let { original -> removeIf { it.pattern == original } }
-                removeIf { it.pattern == draftPattern }
-                add(InlineCommand(draftPattern.trim(), draftPrompt.trim()))
+                removeIf { it.pattern == pattern }
+                add(InlineCommand(pattern.trim(), prompt.trim()))
             }
             onSave(config.copy(inlineCommands = updated))
         } else {
             val updated = triggers.toMutableList().apply {
                 editingPattern?.let { original -> removeIf { it.pattern == original } }
-                removeIf { it.pattern == draftPattern }
-                add(Trigger(draftPattern.trim(), draftPrompt.trim()))
+                removeIf { it.pattern == pattern }
+                add(Trigger(pattern.trim(), prompt.trim()))
             }
             onSave(config.copy(triggers = updated))
         }
@@ -266,21 +271,17 @@ fun CommandsScreen(
                     .verticalScroll(rememberScrollState())
             ) {
                 AppTextField(
-                    value = draftPattern,
-                    onValueChange = { draftPattern = it },
+                    state = draftPattern,
                     label = if (inlineMode) "Pattern" else "Trigger",
                     placeholder = if (inlineMode) "(.ta:%)" else ".ta",
-                    supporting = if (inlineMode) "Use % where your text should be inserted." else null,
-                    monospace = true
+                    supporting = if (inlineMode) "Use % where your text should be inserted." else null
                 )
                 Spacer(Modifier.height(Spacing.md))
                 AppTextField(
-                    value = draftPrompt,
-                    onValueChange = { draftPrompt = it },
+                    state = draftPrompt,
                     label = "Instruction for the AI",
                     placeholder = "Rewrite this so it sounds professional",
-                    singleLine = false,
-                    minLines = 4
+                    lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 4)
                 )
             }
             SheetActions {
@@ -288,7 +289,7 @@ fun CommandsScreen(
                     text = "Save",
                     onClick = { commitDraft() },
                     modifier = Modifier.weight(1f),
-                    enabled = draftPattern.isNotBlank() && draftPrompt.isNotBlank()
+                    enabled = draftPattern.text.isNotBlank() && draftPrompt.text.isNotBlank()
                 )
                 GhostButton(text = "Cancel", onClick = { editorOpen = false })
             }
