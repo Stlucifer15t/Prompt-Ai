@@ -2,21 +2,20 @@ package com.typeassist.app.ui
 
 import android.content.Context
 import android.graphics.Bitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
+import android.view.View
+import androidx.core.view.drawToBitmap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
@@ -53,21 +52,21 @@ class InterfaceLayoutTest {
             .putInt("announced_app_version_code", BuildConfig.VERSION_CODE).commit()
 
         ActivityScenario.launch(MainActivity::class.java).use { activity ->
-            checkHome(VisualStyle.Graphite)
+            checkHome(VisualStyle.Graphite, activity)
             tab("Settings").performClick()
             tab("Appearance").performScrollTo().performClick()
             selectStyle("Soft")
             tab("Home").performClick()
-            checkHome(VisualStyle.Soft)
+            checkHome(VisualStyle.Soft, activity)
 
             // The Home shortcut opens the standalone Appearance route rather than the Settings tab.
             ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Appearance"))
             ui.onNodeWithText("Appearance").performClick()
             selectStyle("Sharp")
             ui.onNodeWithContentDescription("Back").performClick()
-            checkHome(VisualStyle.Sharp)
+            checkHome(VisualStyle.Sharp, activity)
             activity.recreate()
-            checkHome(VisualStyle.Sharp)
+            checkHome(VisualStyle.Sharp, activity)
 
             assertEquals("sharp", prefs.getString(VisualStyles.PREFERENCE_KEY, null))
             assertEquals("amoled", prefs.getString("theme_mode", null))
@@ -90,7 +89,7 @@ class InterfaceLayoutTest {
         option.assertIsSelected()
     }
 
-    private fun checkHome(style: VisualStyle) {
+    private fun checkHome(style: VisualStyle, activity: ActivityScenario<MainActivity>) {
         ui.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
         val title = ui.onNodeWithText("Writing tools in every text field").assertIsDisplayed().fetchSemanticsNode()
         val nav = tab("Home").assertIsSelected().fetchSemanticsNode()
@@ -100,8 +99,10 @@ class InterfaceLayoutTest {
         else tab("Snippets").assertIsDisplayed()
 
         // Include the actual renders alongside the test report for reviewing layout changes.
-        val image = ui.onRoot().captureToImage().asAndroidBitmap()
-        val directory = File("build/reports/tests/interface-layouts").apply { mkdirs() }
-        File(directory, "${style.id}.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        activity.onActivity { host ->
+            val image = host.findViewById<View>(android.R.id.content).drawToBitmap()
+            val directory = File("build/reports/tests/interface-layouts").apply { mkdirs() }
+            File(directory, "${style.id}.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
     }
 }
