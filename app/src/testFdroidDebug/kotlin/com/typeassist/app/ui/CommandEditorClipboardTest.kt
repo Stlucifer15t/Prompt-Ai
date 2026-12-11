@@ -24,6 +24,7 @@ import com.typeassist.app.data.InlineCommand
 import com.typeassist.app.data.Trigger
 import com.typeassist.app.ui.screens.CommandsScreen
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -65,6 +66,11 @@ class CommandEditorClipboardTest {
         longPress(prompt)
         choose(android.R.string.selectAll)
         assertEquals(instruction, selectedText(prompt))
+        choose(android.R.string.copy)
+        assertEquals(instruction, clipboardText())
+
+        longPress(prompt)
+        choose(android.R.string.selectAll)
         choose(android.R.string.cut)
         assertEquals("", text(prompt))
         assertEquals(instruction, clipboardText())
@@ -82,18 +88,18 @@ class CommandEditorClipboardTest {
         ui.onNodeWithText("Inline").performClick()
         ui.onNodeWithText("(rewrite:%)").performClick()
         observeEditorMenu()
-        val pattern = field("Pattern")
+        val pattern = field("(rewrite:%)")
         ui.runOnIdle { clipboard.setPrimaryClip(ClipData.newPlainText("Test pattern", "(new:%)")) }
 
         longPress(pattern)
         choose(android.R.string.selectAll)
         assertEquals("(rewrite:%)", selectedText(pattern))
         choose(android.R.string.paste)
-        assertEquals("(new:%)", text(pattern))
+        assertEquals("(new:%)", text(field("(new:%)")))
         assertEquals(instruction, text(field("Instruction for the AI")))
         ui.onNodeWithText("Cancel").assertIsDisplayed().performClick()
         ui.onNodeWithText("(rewrite:%)").assertIsDisplayed()
-        assertEquals(null, saved)
+        assertNull(saved)
     }
 
     @Test
@@ -102,12 +108,15 @@ class CommandEditorClipboardTest {
         ui.onNodeWithContentDescription("Add command").performClick()
         observeEditorMenu()
         val prompt = field("Instruction for the AI")
-        ui.runOnIdle { clipboard.setPrimaryClip(ClipData.newPlainText("Test prompt", instruction)) }
+        val longPrompt = List(30) { instruction }.joinToString("\n")
+        ui.runOnIdle { clipboard.setPrimaryClip(ClipData.newPlainText("Test prompt", longPrompt)) }
 
         longPress(prompt)
         choose(android.R.string.paste)
-        assertEquals(instruction, text(prompt))
+        assertEquals(longPrompt, text(prompt))
         assertEquals("@", text(field("Trigger")))
+        ui.onNodeWithText("Save").assertIsDisplayed()
+        ui.onNodeWithText("Cancel").assertIsDisplayed()
     }
 
     private fun showCommands() {
