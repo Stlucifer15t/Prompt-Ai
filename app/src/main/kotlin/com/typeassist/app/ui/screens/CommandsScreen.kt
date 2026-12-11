@@ -254,15 +254,12 @@ fun CommandsScreen(
     }
 
     if (editorOpen) {
-        val textToolbar = remember { SheetTextToolbar() }
         var focusedField by remember { mutableStateOf<CommandField?>(null) }
 
         fun trackFocus(field: CommandField): Modifier = Modifier.onFocusChanged { focus ->
-            if (focus.isFocused && focusedField != field) {
-                textToolbar.hide()
+            if (focus.isFocused) {
                 focusedField = field
-            } else if (!focus.isFocused && focusedField == field) {
-                textToolbar.hide()
+            } else if (focusedField == field) {
                 focusedField = null
             }
         }
@@ -280,7 +277,7 @@ fun CommandsScreen(
             Spacer(Modifier.height(Spacing.lg))
             // The body scrolls and is height-bounded; Save/Cancel stay pinned below it, so a
             // long instruction can never push the buttons off the sheet.
-            CompositionLocalProvider(LocalTextToolbar provides textToolbar) {
+            CompositionLocalProvider(LocalTextToolbar provides SheetTextToolbar) {
                 Column(
                     modifier = Modifier
                         .weight(1f, fill = false)
@@ -309,8 +306,8 @@ fun CommandsScreen(
             }
             val menuModifier = Modifier.padding(top = Spacing.sm)
             when (focusedField) {
-                CommandField.Pattern -> SheetTextActions(draftPattern, { draftPattern = it }, textToolbar, menuModifier)
-                CommandField.Instruction -> SheetTextActions(draftPrompt, { draftPrompt = it }, textToolbar, menuModifier)
+                CommandField.Pattern -> SheetTextActions(draftPattern, { draftPattern = it }, menuModifier)
+                CommandField.Instruction -> SheetTextActions(draftPrompt, { draftPrompt = it }, menuModifier)
                 null -> Unit
             }
             SheetActions {

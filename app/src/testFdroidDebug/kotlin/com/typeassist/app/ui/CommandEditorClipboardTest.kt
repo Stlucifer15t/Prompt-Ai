@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -75,6 +76,7 @@ class CommandEditorClipboardTest {
         assertEquals(instruction, clipboardText())
 
         longPress(prompt)
+        prompt.assertIsFocused()
         choose(android.R.string.paste)
         assertEquals(instruction, text(prompt))
         ui.onNodeWithText("Save").assertIsDisplayed().performClick()
@@ -113,6 +115,7 @@ class CommandEditorClipboardTest {
         ui.runOnIdle { clipboard.setPrimaryClip(ClipData.newPlainText("Test prompt", longPrompt)) }
 
         longPress(prompt)
+        prompt.assertIsFocused()
         choose(android.R.string.paste)
         assertEquals(longPrompt, text(prompt))
         assertEquals("@", text(field("Trigger")))
