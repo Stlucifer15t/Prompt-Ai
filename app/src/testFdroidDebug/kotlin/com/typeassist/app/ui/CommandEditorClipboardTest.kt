@@ -2,8 +2,6 @@ package com.typeassist.app.ui
 
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.view.ActionMode
-import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
@@ -36,7 +34,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowDialog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "en-rUS-w360dp-h800dp-xhdpi")
@@ -50,14 +47,12 @@ class CommandEditorClipboardTest {
         inlineCommands = mutableListOf(InlineCommand("(rewrite:%)", instruction))
     )
     private var saved: AppConfig? = null
-    @Volatile private var editMode: ActionMode? = null
     private val clipboard get() = requireNotNull(ui.activity.getSystemService(ClipboardManager::class.java))
 
     @Test
     fun longPressInstructionCopiesSelectedTextAndCanCutAndPasteTheWholeDraft() {
         showCommands()
         ui.onNodeWithText(".rewrite").performClick()
-        observeEditorMenu()
         val prompt = field("Instruction for the AI")
 
         longPress(prompt)
@@ -93,7 +88,6 @@ class CommandEditorClipboardTest {
         // Open the editor through the card's click action; the gesture under test is inside the field.
         ui.onNode(hasClickAction() and hasText("(rewrite:%)")).performSemanticsAction(SemanticsActions.OnClick)
         ui.onNodeWithText("Edit command").assertIsDisplayed()
-        observeEditorMenu()
         val pattern = field("(rewrite:%)")
         ui.runOnIdle { clipboard.setPrimaryClip(ClipData.newPlainText("Test pattern", "(new:%)")) }
 
@@ -114,7 +108,6 @@ class CommandEditorClipboardTest {
     fun newCommandCanPasteIntoAnEmptyInstruction() {
         showCommands()
         ui.onNodeWithContentDescription("Add command").performClick()
-        observeEditorMenu()
         val prompt = field("Instruction for the AI")
         val longPrompt = List(30) { instruction }.joinToString("\n")
         ui.runOnIdle { clipboard.setPrimaryClip(ClipData.newPlainText("Test prompt", longPrompt)) }
@@ -133,24 +126,6 @@ class CommandEditorClipboardTest {
         }
     }
 
-    // Observe the framework menu actually started by the gesture. Calling Compose's CopyText
-    // semantics action instead would bypass the toolbar and pass even if the menu never appeared.
-    private fun observeEditorMenu() = ui.runOnIdle {
-        val window = ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }?.window ?: ui.activity.window
-        val original = window.callback
-        window.callback = object : Window.Callback by original {
-            override fun onActionModeStarted(mode: ActionMode) {
-                original.onActionModeStarted(mode)
-                if (mode.type == ActionMode.TYPE_FLOATING) editMode = mode
-            }
-
-            override fun onActionModeFinished(mode: ActionMode) {
-                if (editMode === mode) editMode = null
-                original.onActionModeFinished(mode)
-            }
-        }
-    }
-
     private fun field(label: String) = ui.onNode(hasSetTextAction() and hasText(label))
 
     private fun longPress(field: SemanticsNodeInteraction, fromTop: Dp = 32.dp) {
@@ -158,13 +133,7 @@ class CommandEditorClipboardTest {
     }
 
     private fun choose(titleId: Int) {
-        val title = ui.activity.getString(titleId)
-        ui.waitUntil("Android opens the floating text menu for $title", timeoutMillis = 5_000) { editMode != null }
-        ui.runOnIdle {
-            val menu = checkNotNull(editMode).menu
-            val item = (0 until menu.size()).map(menu::getItem).single { it.title.toString() == title }
-            assertTrue(menu.performIdentifierAction(item.itemId, 0))
-        }
+        ui.onNodeWithText(ui.activity.getString(titleId)).assertIsDisplayed().performClick()
     }
 
     private fun clipboardText() = ui.runOnIdle { clipboard.primaryClip?.getItemAt(0)?.text?.toString() }

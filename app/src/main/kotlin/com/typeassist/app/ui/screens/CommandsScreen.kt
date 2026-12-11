@@ -14,9 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -28,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.unit.dp
 import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.InlineCommand
@@ -57,6 +56,8 @@ import com.typeassist.app.ui.components.SectionHeader
 import com.typeassist.app.ui.components.SegmentedTabs
 import com.typeassist.app.ui.components.SheetActions
 import com.typeassist.app.ui.components.SheetHeader
+import com.typeassist.app.ui.components.SheetTextActions
+import com.typeassist.app.ui.components.SheetTextToolbar
 import com.typeassist.app.ui.components.ShortcutCard
 
 /**
@@ -77,8 +78,8 @@ fun CommandsScreen(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var editorOpen by remember { mutableStateOf(false) }
     var editingPattern by remember { mutableStateOf<String?>(null) }
-    val draftPattern = remember { TextFieldState() }
-    val draftPrompt = remember { TextFieldState() }
+    var draftPattern by remember { mutableStateOf("") }
+    var draftPrompt by remember { mutableStateOf("") }
     var pendingDelete by remember { mutableStateOf<Trigger?>(null) }
     var pendingDeleteInline by remember { mutableStateOf<InlineCommand?>(null) }
 
@@ -94,28 +95,26 @@ fun CommandsScreen(
     val inlineMode = selectedTab == 1
 
     fun openEditor(pattern: String, prompt: String, original: String?) {
-        draftPattern.setTextAndPlaceCursorAtEnd(pattern)
-        draftPrompt.setTextAndPlaceCursorAtEnd(prompt)
+        draftPattern = pattern
+        draftPrompt = prompt
         editingPattern = original
         editorOpen = true
     }
 
     fun commitDraft() {
-        val pattern = draftPattern.text.toString()
-        val prompt = draftPrompt.text.toString()
-        if (pattern.isBlank() || prompt.isBlank()) return
+        if (draftPattern.isBlank() || draftPrompt.isBlank()) return
         if (inlineMode) {
             val updated = inlineCommands.toMutableList().apply {
                 editingPattern?.let { original -> removeIf { it.pattern == original } }
-                removeIf { it.pattern == pattern }
-                add(InlineCommand(pattern.trim(), prompt.trim()))
+                removeIf { it.pattern == draftPattern }
+                add(InlineCommand(draftPattern.trim(), draftPrompt.trim()))
             }
             onSave(config.copy(inlineCommands = updated))
         } else {
             val updated = triggers.toMutableList().apply {
                 editingPattern?.let { original -> removeIf { it.pattern == original } }
-                removeIf { it.pattern == pattern }
-                add(Trigger(pattern.trim(), prompt.trim()))
+                removeIf { it.pattern == draftPattern }
+                add(Trigger(draftPattern.trim(), draftPrompt.trim()))
             }
             onSave(config.copy(triggers = updated))
         }
@@ -251,6 +250,7 @@ fun CommandsScreen(
     }
 
     if (editorOpen) {
+        val textToolbar = remember { SheetTextToolbar() }
         AppSheet(onDismissRequest = { editorOpen = false }) {
             SheetHeader(
                 title = if (editingPattern == null) "New command" else "Edit command",
@@ -264,32 +264,39 @@ fun CommandsScreen(
             Spacer(Modifier.height(Spacing.lg))
             // The body scrolls and is height-bounded; Save/Cancel stay pinned below it, so a
             // long instruction can never push the buttons off the sheet.
-            Column(
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .heightIn(max = 400.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                AppTextField(
-                    state = draftPattern,
-                    label = if (inlineMode) "Pattern" else "Trigger",
-                    placeholder = if (inlineMode) "(.ta:%)" else ".ta",
-                    supporting = if (inlineMode) "Use % where your text should be inserted." else null
-                )
-                Spacer(Modifier.height(Spacing.md))
-                AppTextField(
-                    state = draftPrompt,
-                    label = "Instruction for the AI",
-                    placeholder = "Rewrite this so it sounds professional",
-                    lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 4)
-                )
+            CompositionLocalProvider(LocalTextToolbar provides textToolbar) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .heightIn(max = 400.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    AppTextField(
+                        value = draftPattern,
+                        onValueChange = { draftPattern = it },
+                        label = if (inlineMode) "Pattern" else "Trigger",
+                        placeholder = if (inlineMode) "(.ta:%)" else ".ta",
+                        supporting = if (inlineMode) "Use % where your text should be inserted." else null,
+                        monospace = true
+                    )
+                    Spacer(Modifier.height(Spacing.md))
+                    AppTextField(
+                        value = draftPrompt,
+                        onValueChange = { draftPrompt = it },
+                        label = "Instruction for the AI",
+                        placeholder = "Rewrite this so it sounds professional",
+                        singleLine = false,
+                        minLines = 4
+                    )
+                }
             }
+            SheetTextActions(textToolbar, modifier = Modifier.padding(top = Spacing.sm))
             SheetActions {
                 PrimaryButton(
                     text = "Save",
                     onClick = { commitDraft() },
                     modifier = Modifier.weight(1f),
-                    enabled = draftPattern.text.isNotBlank() && draftPrompt.text.isNotBlank()
+                    enabled = draftPattern.isNotBlank() && draftPrompt.isNotBlank()
                 )
                 GhostButton(text = "Cancel", onClick = { editorOpen = false })
             }
