@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -86,7 +87,9 @@ class CommandEditorClipboardTest {
     fun inlinePatternPastesOverTheSelectionAndCancelDiscardsIt() {
         showCommands()
         ui.onNodeWithText("Inline").performClick()
-        ui.onNodeWithText("(rewrite:%)").performClick()
+        // The middle of the merged card can land on its separate Delete button. Tap the trigger.
+        ui.onNodeWithText("(rewrite:%)", useUnmergedTree = true).performScrollTo().performTouchInput { click() }
+        ui.onNodeWithText("Edit command").assertIsDisplayed()
         observeEditorMenu()
         val pattern = field("(rewrite:%)")
         ui.runOnIdle { clipboard.setPrimaryClip(ClipData.newPlainText("Test pattern", "(new:%)")) }
