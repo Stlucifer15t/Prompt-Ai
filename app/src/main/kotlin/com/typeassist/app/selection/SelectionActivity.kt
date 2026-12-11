@@ -87,7 +87,7 @@ class SelectionActivity : ComponentActivity() {
 
         val prefs = getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE)
         val themeMode = prefs.getString("theme_mode", null) ?: "system"
-        val visualStyle = VisualStyles.sanitize(prefs.getString("visual_style", null))
+        val visualStyle = VisualStyles.sanitize(prefs.getString(VisualStyles.PREFERENCE_KEY, null))
         val accentPreset = AccentPresets.sanitize(prefs.getString("accent_preset", null))
         val config = loadConfig(prefs)
 

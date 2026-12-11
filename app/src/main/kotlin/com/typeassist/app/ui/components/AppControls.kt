@@ -4,7 +4,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -15,6 +14,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
@@ -35,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
@@ -42,7 +45,9 @@ import androidx.compose.ui.unit.dp
 import com.typeassist.app.ui.MonoFamily
 import com.typeassist.app.ui.Sizes
 import com.typeassist.app.ui.Spacing
+import com.typeassist.app.ui.VisualStyle
 import com.typeassist.app.ui.extra
+import com.typeassist.app.ui.visualStyle
 
 /**
  * ============================== CONTROLS ==============================
@@ -344,33 +349,44 @@ fun SegmentedTabs(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val style = MaterialTheme.visualStyle
+    val filledSelection = style != VisualStyle.Graphite
+    val shape = if (style == VisualStyle.Soft) CircleShape else MaterialTheme.shapes.medium
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
+            .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(3.dp)
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(modifier = Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             items.forEachIndexed { index, label ->
                 val selected = index == selectedIndex
                 val container by animateColorAsState(
-                    targetValue = if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer,
+                    targetValue = when {
+                        !selected -> MaterialTheme.colorScheme.surfaceContainer
+                        filledSelection -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.surface
+                    },
                     animationSpec = tween(160),
                     label = "segment"
                 )
                 val content by animateColorAsState(
-                    targetValue = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    targetValue = when {
+                        !selected -> MaterialTheme.colorScheme.onSurfaceVariant
+                        filledSelection -> MaterialTheme.colorScheme.onPrimary
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
                     animationSpec = tween(160),
                     label = "segmentContent"
                 )
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(34.dp)
-                        .clip(MaterialTheme.shapes.small)
+                        .heightIn(min = Sizes.touchTarget)
+                        .clip(shape)
                         .background(container)
-                        .clickable { onSelect(index) },
+                        .selectable(selected, role = Role.Tab, onClick = { onSelect(index) }),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(

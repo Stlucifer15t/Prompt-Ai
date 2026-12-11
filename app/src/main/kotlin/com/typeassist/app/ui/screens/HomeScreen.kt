@@ -8,7 +8,6 @@ import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,8 +35,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -47,11 +45,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLifecycleOwner
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -62,9 +57,11 @@ import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.model.GitHubRelease
 import com.typeassist.app.ui.Sizes
 import com.typeassist.app.ui.Spacing
+import com.typeassist.app.ui.VisualStyle
+import com.typeassist.app.ui.visualStyle
 import com.typeassist.app.ui.components.AppCard
 import com.typeassist.app.ui.components.AppDialog
-import com.typeassist.app.ui.components.AppMark
+import com.typeassist.app.ui.components.AssistantPanel
 import com.typeassist.app.ui.components.AppScaffold
 import com.typeassist.app.ui.components.AppTopBar
 import com.typeassist.app.ui.components.CardTone
@@ -73,12 +70,10 @@ import com.typeassist.app.ui.components.GroupCard
 import com.typeassist.app.ui.components.MonoChip
 import com.typeassist.app.ui.components.NoticeCard
 import com.typeassist.app.ui.components.NoticeTone
-import com.typeassist.app.ui.components.PrimaryButton
+import com.typeassist.app.ui.components.NavRow
 import com.typeassist.app.ui.components.RowDivider
 import com.typeassist.app.ui.components.SectionHeader
 import com.typeassist.app.ui.components.SmallButton
-import com.typeassist.app.ui.components.StatusPill
-import com.typeassist.app.ui.components.StatusTone
 import com.typeassist.app.ui.components.TriggerDemo
 import com.typeassist.app.ui.extra
 import com.typeassist.app.utils.CrashLog
@@ -191,7 +186,7 @@ fun HomeScreen(
                 top = Spacing.sm,
                 bottom = Spacing.xxxl
             ),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md)
+            verticalArrangement = Arrangement.spacedBy(Spacing.listGap)
         ) {
             item {
                 AssistantPanel(
@@ -367,136 +362,6 @@ fun HomeScreen(
     }
 }
 
-/**
- * The one prominent object on the screen: what is running, on what, and the switch that controls it.
- * A lime wash fades into the card surface behind it all - accentSoft is theme-aware, so the same
- * gradient reads as a highlight in light mode and a glow on AMOLED.
- */
-@Composable
-private fun AssistantPanel(
-    enabled: Boolean,
-    hasPermission: Boolean,
-    providerConfigured: Boolean,
-    provider: String,
-    model: String,
-    onToggle: (Boolean) -> Unit,
-    onOpenProvider: () -> Unit,
-    onServiceHelp: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
-            .background(
-                Brush.verticalGradient(
-                    listOf(MaterialTheme.extra.accentSoft, MaterialTheme.colorScheme.surface)
-                )
-            )
-            .border(Sizes.hairline, MaterialTheme.extra.hairline, MaterialTheme.shapes.large)
-    ) {
-        Column(modifier = Modifier.padding(Spacing.lg)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AppMark(size = 40.dp)
-                Spacer(Modifier.width(Spacing.md))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (enabled) "Assistant is on" else "Assistant is off",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(Modifier.height(Spacing.xs))
-                    StatusPill(
-                        text = when {
-                            !hasPermission -> "Needs accessibility"
-                            !enabled -> "Paused"
-                            !providerConfigured -> "No provider set"
-                            else -> "Ready"
-                        },
-                        tone = when {
-                            !hasPermission -> StatusTone.Warning
-                            !enabled -> StatusTone.Idle
-                            !providerConfigured -> StatusTone.Warning
-                            else -> StatusTone.Active
-                        }
-                    )
-                }
-                Switch(
-                    checked = enabled,
-                    onCheckedChange = onToggle,
-                    modifier = Modifier.graphicsLayer(scaleX = 1.2f, scaleY = 1.2f),
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                        checkedTrackColor = MaterialTheme.colorScheme.primary,
-                        checkedBorderColor = MaterialTheme.colorScheme.primary,
-                        uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        uncheckedBorderColor = MaterialTheme.colorScheme.outline
-                    )
-                )
-            }
-
-            Spacer(Modifier.height(Spacing.lg))
-
-            AppCard(tone = CardTone.Muted, contentPadding = PaddingValues(Spacing.md)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Provider",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        text = if (providerConfigured) provider else "$provider · not configured",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Spacer(Modifier.height(Spacing.sm))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Model",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.weight(1f))
-                    if (model.isBlank()) {
-                        Text(
-                            text = "No model selected",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        MonoChip(text = model, tone = CardTone.Muted)
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(Spacing.md))
-            if (!providerConfigured) {
-                PrimaryButton(
-                    text = "Set up provider",
-                    onClick = onOpenProvider,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            } else {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-                ) {
-                    GhostButton(text = "Change provider", onClick = onOpenProvider)
-                    if (enabled && hasPermission) {
-                        GhostButton(text = "Service help", onClick = onServiceHelp)
-                    }
-                }
-            }
-        }
-    }
-}
-
 /** One shortcut: the trigger in a fixed-width chip column, then what it does. */
 @Composable
 private fun TriggerSummary(
@@ -508,6 +373,7 @@ private fun TriggerSummary(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }
+            .heightIn(min = Sizes.touchTarget)
             .padding(horizontal = Spacing.rowStart, vertical = Spacing.rowVertical),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -573,13 +439,22 @@ private val EXPLORE_TILES = listOf(
     )
 )
 
-/** The old Tools list, as a two-column grid of tiles. */
 @Composable
 private fun ExploreGrid(onNavigate: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    val style = MaterialTheme.visualStyle
+    if (style == VisualStyle.Soft) {
+        AppCard(contentPadding = PaddingValues(vertical = Spacing.sm)) {
+            EXPLORE_TILES.forEachIndexed { index, tool ->
+                NavRow(tool.title, { onNavigate(tool.route) }, description = tool.description, icon = tool.icon)
+                if (index != EXPLORE_TILES.lastIndex) RowDivider()
+            }
+        }
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.listGap)) {
         EXPLORE_TILES.chunked(2).forEach { rowTiles ->
             Row(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+                horizontalArrangement = Arrangement.spacedBy(Spacing.listGap)
             ) {
                 rowTiles.forEach { tile ->
                     ExploreTileCard(
@@ -599,6 +474,16 @@ private fun ExploreTileCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (MaterialTheme.visualStyle == VisualStyle.Sharp) {
+        Column(modifier.clickable(onClick = onClick).heightIn(min = Sizes.touchTarget).padding(Spacing.sm)) {
+            RowDivider(insetStart = false)
+            Spacer(Modifier.height(Spacing.sm))
+            Text(tile.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Text(tile.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        return
+    }
     AppCard(
         modifier = modifier,
         onClick = onClick,

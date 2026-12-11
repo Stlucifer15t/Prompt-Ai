@@ -1,10 +1,8 @@
 package com.typeassist.app.ui.screens
 
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -21,7 +18,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,28 +31,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.InlineCommand
 import com.typeassist.app.data.Trigger
 import com.typeassist.app.ui.MonoFamily
-import com.typeassist.app.ui.Sizes
 import com.typeassist.app.ui.Spacing
-import com.typeassist.app.ui.components.AppCard
 import com.typeassist.app.ui.components.AppScaffold
 import com.typeassist.app.ui.components.AppSearchField
 import com.typeassist.app.ui.components.AppSheet
 import com.typeassist.app.ui.components.AppTextField
 import com.typeassist.app.ui.components.AppTopBar
-import com.typeassist.app.ui.components.CardTone
 import com.typeassist.app.ui.components.ConfirmDialog
 import com.typeassist.app.ui.components.EmptyState
 import com.typeassist.app.ui.components.GhostButton
-import com.typeassist.app.ui.components.MonoChip
 import com.typeassist.app.ui.components.NoticeCard
 import com.typeassist.app.ui.components.NoticeTone
 import com.typeassist.app.ui.components.PrimaryButton
@@ -64,6 +54,7 @@ import com.typeassist.app.ui.components.SectionHeader
 import com.typeassist.app.ui.components.SegmentedTabs
 import com.typeassist.app.ui.components.SheetActions
 import com.typeassist.app.ui.components.SheetHeader
+import com.typeassist.app.ui.components.ShortcutCard
 
 /**
  * ============================== COMMANDS ==============================
@@ -172,7 +163,7 @@ fun CommandsScreen(
                 top = Spacing.sm,
                 bottom = 96.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md)
+            verticalArrangement = Arrangement.spacedBy(Spacing.listGap)
         ) {
             item {
                 Column {
@@ -338,7 +329,6 @@ fun CommandsScreen(
 }
 
 /** One command as its own card: the trigger as a chip, the prompt as a muted preview line. */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun CommandCard(
     pattern: String,
@@ -357,57 +347,15 @@ private fun CommandCard(
         clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Prompt AI command", text))
         android.widget.Toast.makeText(context, "Command copied", android.widget.Toast.LENGTH_SHORT).show()
     }
-    AppCard(
-        tone = CardTone.Surface,
-        modifier = Modifier.combinedClickable(
-            onClick = onClick,
-            onLongClick = { copyCommand() }
-        )
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            MonoChip(
-                text = pattern,
-                tone = CardTone.Accent,
-                modifier = Modifier.weight(1f, fill = false)
-            )
-            if (inline) {
-                Spacer(Modifier.width(Spacing.sm))
-                Surface(
-                    shape = MaterialTheme.shapes.extraSmall,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh
-                ) {
-                    Text(
-                        text = "Inline",
-                        modifier = Modifier.padding(horizontal = Spacing.xs, vertical = Spacing.xxs),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            Spacer(Modifier.width(Spacing.sm))
-            IconButton(
-                onClick = onDelete,
-                modifier = Modifier.size(Sizes.touchTarget)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = "Delete",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(Sizes.icon)
-                )
-            }
-        }
-        if (prompt.isNotBlank()) {
-            Spacer(Modifier.height(Spacing.xs))
-            Text(
-                text = prompt,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
+    ShortcutCard(
+        trigger = pattern,
+        preview = prompt,
+        badge = if (inline) "Inline" else null,
+        onEdit = onClick,
+        onCopy = ::copyCommand,
+        onDelete = onDelete,
+        deleteLabel = "Delete command"
+    )
 }
 
 /** Kept public: the guide and the gallery both show a trigger the same way. */

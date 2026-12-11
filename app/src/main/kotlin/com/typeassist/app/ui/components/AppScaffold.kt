@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -34,13 +35,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.typeassist.app.ui.Sizes
 import com.typeassist.app.ui.Spacing
+import com.typeassist.app.ui.VisualStyle
 import com.typeassist.app.ui.extra
+import com.typeassist.app.ui.visualStyle
 
 /**
  * ============================== SCREEN CHROME ==============================
@@ -65,15 +69,22 @@ fun AppTopBar(
     large: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
-    Surface(color = MaterialTheme.colorScheme.background) {
+    val style = MaterialTheme.visualStyle
+    val centered = style == VisualStyle.Soft
+    val barHeight = when (style) {
+        VisualStyle.Graphite -> Sizes.topBar
+        VisualStyle.Soft -> if (large) 76.dp else 64.dp
+        VisualStyle.Sharp -> Sizes.touchTarget
+    }
+    Surface(color = if (style == VisualStyle.Sharp) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background) {
         Row(
             modifier = modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .height(Sizes.topBar)
+                .heightIn(min = barHeight)
                 .padding(
                     start = if (onBack == null) Spacing.screen else Spacing.sm,
-                    end = Spacing.sm
+                    end = if (centered) Spacing.screen else Spacing.sm
                 ),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -86,9 +97,10 @@ fun AppTopBar(
                     )
                 }
             }
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f), horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
                 Text(
                     text = title,
+                    textAlign = if (centered) TextAlign.Center else TextAlign.Start,
                     style = if (large) {
                         MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
                     } else {
@@ -177,7 +189,7 @@ fun SectionHeader(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
+                style = if (MaterialTheme.visualStyle == VisualStyle.Soft) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface
             )
             if (description != null) {
@@ -259,9 +271,12 @@ fun AppCard(
         CardTone.Warning -> BorderStroke(Sizes.hairline, MaterialTheme.extra.warning.copy(alpha = 0.35f))
         CardTone.Critical -> BorderStroke(Sizes.hairline, scheme.error.copy(alpha = 0.35f))
     }
-    // A very soft lift in light mode only: on paper, cards float a little; on charcoal and AMOLED
-    // the hairline does the separating and any shadow would glow.
-    val lightMode = scheme.background.luminance() > 0.5f
+    val style = MaterialTheme.visualStyle
+    val elevation = if (scheme.background.luminance() < 0.5f || tone != CardTone.Surface) 0.dp else when (style) {
+        VisualStyle.Graphite -> 1.dp
+        VisualStyle.Soft -> 3.dp
+        VisualStyle.Sharp -> 0.dp
+    }
 
     Surface(
         modifier = modifier
@@ -271,7 +286,7 @@ fun AppCard(
         color = container,
         border = if (border) stroke else null,
         tonalElevation = 0.dp,
-        shadowElevation = if (lightMode && tone == CardTone.Surface) 1.dp else 0.dp
+        shadowElevation = elevation
     ) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
     }
@@ -288,12 +303,20 @@ fun GroupCard(
     description: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        if (title != null) {
-            SectionHeader(title = title, description = description)
+    when (MaterialTheme.visualStyle) {
+        VisualStyle.Graphite -> Column(modifier.fillMaxWidth()) {
+            if (title != null) SectionHeader(title = title, description = description)
+            AppCard(contentPadding = PaddingValues(vertical = Spacing.xs), content = content)
         }
-        AppCard(contentPadding = PaddingValues(vertical = Spacing.xs)) {
+        VisualStyle.Soft -> AppCard(modifier = modifier, contentPadding = PaddingValues(vertical = Spacing.sm)) {
+            if (title != null) SectionHeader(title = title, description = description, modifier = Modifier.padding(horizontal = Spacing.card))
             content()
+        }
+        VisualStyle.Sharp -> Column(modifier.fillMaxWidth()) {
+            if (title != null) SectionHeader(title = title, description = description)
+            RowDivider(insetStart = false)
+            content()
+            RowDivider(insetStart = false)
         }
     }
 }

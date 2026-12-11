@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
         appThemeMode = AppThemeMode.sanitize(
             appPreferences.getString("theme_mode", AppThemeMode.SYSTEM)
         )
-        appVisualStyle = VisualStyles.sanitize(appPreferences.getString("visual_style", null))
+        appVisualStyle = VisualStyles.sanitize(appPreferences.getString(VisualStyles.PREFERENCE_KEY, null))
         appAccentPreset = AccentPresets.sanitize(appPreferences.getString("accent_preset", null))
         // Paint the starting window in the theme the user actually chose, so launching in Dark or
         // AMOLED never flashes a light background before Compose draws its first frame.
@@ -134,7 +134,7 @@ class MainActivity : ComponentActivity() {
         val safeStyle = VisualStyles.sanitize(style)
         getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE)
             .edit()
-            .putString("visual_style", safeStyle)
+            .putString(VisualStyles.PREFERENCE_KEY, safeStyle)
             .apply()
         appVisualStyle = safeStyle
     }

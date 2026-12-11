@@ -45,6 +45,7 @@ import com.typeassist.app.data.LoadingIndicatorStyle
 import com.typeassist.app.ui.AppThemeMode
 import com.typeassist.app.ui.Spacing
 import com.typeassist.app.ui.ThemePalettes
+import com.typeassist.app.ui.visualStyle
 import com.typeassist.app.ui.components.AppCard
 import com.typeassist.app.ui.components.AppScaffold
 import com.typeassist.app.ui.components.AppTextField
@@ -60,6 +61,7 @@ import com.typeassist.app.ui.components.RowDivider
 import com.typeassist.app.ui.components.ScreenIntro
 import com.typeassist.app.ui.components.SectionHeader
 import com.typeassist.app.ui.components.SwitchRow
+import com.typeassist.app.ui.components.VisualStylePicker
 
 /**
  * ============================== APPEARANCE ==============================
@@ -74,6 +76,7 @@ fun AppearanceSettingsScreen(
     onSave: (AppConfig) -> Unit,
     themeMode: String,
     onThemeModeChange: (String) -> Unit,
+    onVisualStyleChange: (String) -> Unit,
     onBack: () -> Unit
 ) {
     var enableUndoOverlay by remember(config.enableUndoOverlay) { mutableStateOf(config.enableUndoOverlay) }
@@ -116,6 +119,8 @@ fun AppearanceSettingsScreen(
             item {
                 ScreenIntro("Pick how Prompt AI looks, and how it behaves while it is working.")
             }
+
+            item(key = "visual-style") { VisualStylePicker(MaterialTheme.visualStyle, onVisualStyleChange) }
 
             item {
                 GroupCard(title = "Theme") {

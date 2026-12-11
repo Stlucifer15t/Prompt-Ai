@@ -30,6 +30,8 @@ import com.typeassist.app.data.AppConfig
 import com.typeassist.app.data.LoadingIndicatorStyle
 import com.typeassist.app.ui.OverlayColors
 import com.typeassist.app.ui.ThemePalettes
+import com.typeassist.app.ui.VisualStyle
+import com.typeassist.app.ui.VisualStyles
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -77,9 +79,13 @@ class OverlayManager(private val context: Context) {
     // Overlay geometry, in density-independent pixels. The old values were raw pixels, so the cards
     // were twice as tight on a 3x screen as on a 2x one; these match the in-app design tokens.
     private fun dp(v: Float): Int = dpF(v).toInt().coerceAtLeast(1)
-    private val chipRadius get() = dpF(999f)
-    private val cardRadius get() = dpF(14f)
-    private val cardPadding get() = dp(20f)
+    // Overlays live outside the Compose tree. Read the current choice when a surface is shown
+    // so switching layouts doesn't require reconnecting the accessibility service.
+    private val appearancePrefs by lazy { context.getSharedPreferences("GeminiConfig", Context.MODE_PRIVATE) }
+    private val overlayStyle get() = VisualStyles.forId(appearancePrefs.getString(VisualStyles.PREFERENCE_KEY, null))
+    private val chipRadius get() = dpF(if (overlayStyle == VisualStyle.Sharp) VisualStyle.Sharp.control.toFloat() else 999f)
+    private val cardRadius get() = overlayStyle.let { dpF(if (it == VisualStyle.Graphite) 14f else it.card.toFloat()) }
+    private val cardPadding get() = overlayStyle.let { dp(if (it == VisualStyle.Graphite) 20f else it.cardInset.toFloat()) }
     private val hairlineWidth get() = dpF(1f)
     private val overlayWidthFraction = 0.86f
 
